@@ -7,7 +7,7 @@
   python build.py <lab_dir> report --pdf     # + 미리보기 PDF (build/preview/) — 확인용
   python build.py <lab_dir> report --final   # 미해결 상태 표시가 남아 있으면 실패
 
-사용자에게 주는 결과물은 항상 .docx (수정 가능). PDF 변환·제출은 사용자가 Word에서 한다.
+사용자에게 주는 결과물은 항상 편집용 .docx와 검토한 PDF. 제출은 submission.py → etl.py (사용자가 요청할 때만).
 
 원고 문법 (pandoc markdown + 아래 확장):
   # 제목               → 자동 번호 "1." / "1.1)" (style.yaml numbering.heading)
@@ -56,6 +56,14 @@ MARK_RE = re.compile(r"\[(" + "|".join(BLOCKING + SOFT) + r")(?::[^\]]*)?\]")
 
 
 # ───────────────────────── config ─────────────────────────
+def highlight_args(version: str) -> list[str]:
+    """코드 블록 색 입히기를 끈다. pandoc 3.8부터 옵션 이름이 바뀌었다."""
+    m = re.search(r"(\d+)\.(\d+)", version or "")
+    if not m:
+        return []
+    return ["--syntax-highlighting=none"] if (int(m[1]), int(m[2])) >= (3, 8) else ["--no-highlight"]
+
+
 def find_upward(start: Path, name: str) -> Path | None:
     for d in [start, *start.parents]:
         if (d / name).exists():
@@ -204,15 +212,19 @@ def space_all_math(text: str, op_space=True) -> str:
     return "".join(parts)
 
 NBSP = "\u00a0"
+MINUS = "\u2212"
+# 본문의 음수 부호: 'Dly는 -41 μs'의 하이픈 뒤에서 줄이 바뀌지 않게 마이너스 기호로 바꾼다. 3-bit, 2099-00000, 10-20은 앞이 글자·숫자라 그대로
+MINUS_RE = re.compile(r"(?<![\w.)\]}/\\\u2212-])-(?=\d)")
 UNIT_RE = re.compile(r"(?<=\d) (?=(?:ns|us|μs|ms|s|mV|V|Vpp|mA|Ω|kΩ|MΩ|pF|nF|uF|μF|mH|Hz|kHz|MHz)(?![A-Za-z]))")
 SHORT_EQ_RE = re.compile(r"(?<![A-Za-z0-9_\\{])([A-Za-z]) = ([A-Za-z0-9.]{1,4})(?![A-Za-z0-9_.])")
 
 
 def nbsp_text(text: str) -> str:
-    """수식 밖의 짧은 식(B = 1)과 숫자·단위(10 ns) 사이 공백을 줄바꿈 없는 공백으로."""
-    parts = re.split(r"(```.*?```|\$\$.*?\$\$|\$[^$\n]+\$)", text, flags=re.S)
+    """수식 밖의 짧은 식(B = 1)과 숫자·단위(10 ns) 사이 공백을 줄바꿈 없는 공백으로, 음수 앞 하이픈을 −로.
+    코드·수식·그림 경로·속성은 건드리지 않는다."""
+    parts = re.split(r"(```.*?```|`[^`\n]*`|\$\$.*?\$\$|\$[^$\n]+\$|\]\([^)\n]*\)|\{[^}\n]*\})", text, flags=re.S)
     for k in range(0, len(parts), 2):
-        seg = UNIT_RE.sub(NBSP, parts[k])
+        seg = MINUS_RE.sub(MINUS, UNIT_RE.sub(NBSP, parts[k]))
         parts[k] = SHORT_EQ_RE.sub(lambda m: f"{m.group(1)}{NBSP}={NBSP}{m.group(2)}", seg)
     return "".join(parts)
 
@@ -468,7 +480,8 @@ def build(lab_dir: Path, kind: str, final=False, pdf=False, style_path: Path | N
         sys.exit(f"✗ 프로그래밍 함수 이름이 본문·수식에 {len(code_names)}곳 — 위 [표기]를 교재 표기로 고친 뒤 다시 빌드")
     grader_notes = [w for w in proof_warns if w.startswith(("[해명]", "[추측]"))]
     if final and grader_notes:   # 판단 근거·한계 해명은 근거표와 채팅으로. 보고서에는 정한 결과만 사실로 쓴다
-        sys.exit(f"✗ --final: 채점자에게 하는 해명·추측 {len(grader_notes)}곳 — 근거와 문항을 대조해 불필요한 해명을 덜고 필요한 한계는 구체적으로 쓴 뒤 다시 빌드 (writing.md)")
+        sys.exit(f"✗ --final: 채점자에게 하는 해명·추측·모르는 것 {len(grader_notes)}곳 — 결과만 사실로 남기고 모르는 내용은 문장째 뺀다. "
+                 "판단 근거·빠진 값은 evidence.yaml methods와 채팅에. 원인은 '~로 고려된다' 한 문장 (writing.md)")
 
     code = lab_dir / "code" / f"HW{v['lab_num']}.m" if kind == "hw" else None
     if code is not None:   # 기초전자기학 HW: 같이 내는 MATLAB 코드 검사 (mcode.py)
@@ -538,8 +551,11 @@ def build(lab_dir: Path, kind: str, final=False, pdf=False, style_path: Path | N
         ref = build_reference(style_path, Path(td) / "ref.docx", v)
         md_tmp = Path(td) / "doc.md"
         md_tmp.write_text(full, encoding="utf-8")
+        pandoc = find_tool("pandoc") or "pandoc"
+        version = subprocess.run([pandoc, "--version"], capture_output=True, text=True,
+                                 encoding="utf-8", errors="replace").stdout.splitlines()
         subprocess.run(
-            [find_tool("pandoc") or "pandoc", str(md_tmp),
+            [pandoc, str(md_tmp), *highlight_args(version[0] if version else ""),
              "-f", "markdown+tex_math_dollars+pipe_tables+grid_tables+fenced_divs+raw_attribute+implicit_figures+bracketed_spans",
              "-o", str(out_docx), "--reference-doc", str(ref),
              "--resource-path", os.pathsep.join([str(src_dir), str(lab_dir)])],

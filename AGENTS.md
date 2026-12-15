@@ -8,7 +8,7 @@
 | 기전연 MATLAB 과제 | `snu-em-hw/SKILL.md` (실험 보고서가 아니다) |
 | 오실로스코프·계측기 사진 보정 | `snu-lab-photo/SKILL.md` |
 | 첫 사용·설치 안내 | `snu-report-core/references/getting-started.md` |
-| 기존 과제 업로드·제출·재제출·확인 | `snu-report-core/references/submission.md`와 해당 과목 지침 |
+| 기존 과제 업로드·제출·재제출·확인 | `snu-report-core/references/submission.md`(`etl.py`)와 해당 과목 지침 |
 | 스킬 개선·코드 검토·설치 수정 | 요청된 스킬과 코드. 학생 프로필 초기화/과제 작성은 하지 않는다 |
 
 과목 스킬이 공통 엔진 `snu-report-core/SKILL.md`로 안내한다. 공통 기준과 과목 기준을 읽되 실행 도구는 실제 호스트에 맞춘다.
@@ -28,7 +28,7 @@
 - 원문 문항·실험 범위·수치의 근거를 먼저 확인한다. 측정·관찰·실행 결과를 지어내지 않는다.
 - 회로도는 그림 검사와 회로 검증을, 원고/결과물은 오탈자 검사를 거친다. 과제 범위가 미확정이거나 자료가 빠졌으면 초안으로 명시한다.
 - `build.py` 성공만으로 완료하지 않는다. `requirements.yaml` 대응 검사 → 실제 전달 DOCX 렌더링 → 모든 쪽 이미지 읽기 → `quality.py review` → `quality.py deliver`를 거친다.
-- 제출 파일은 `submission.py prepare`와 `check`로 확인한다. 제출 요청이 있으면 호스트 지침과 과목별 접수 확인 절차를 따른다.
+- 제출 파일은 `submission.py prepare`와 `check`로 확인한다. 제출 요청이 있으면 `etl.py submit … --yes`로 올리고 재다운로드 대조·영수증까지 확인한다. 첨부만 요청했거나 `etl.py`를 쓸 수 없을 때는 호스트의 브라우저·Computer Use 절차를 따른다.
 - 최종 DOCX는 검토한 파일과 같아야 한다. 수정 후 다시 렌더링한다. 문서 내용/레이아웃 검증이 불가능한 부분은 사용자에게 밝힌다.
 - 스킬 공개 저장소에 개인정보·교재·측정 사진·사용자 보고서를 올리지 않는다. `profile.yaml`, `courses/`, `inbox/`, `out/`는 git 제외다.
 

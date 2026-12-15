@@ -14,7 +14,7 @@ description: 서울대 회로이론 및 실험(회이실)의 예비보고서·�
 **양식 자유. prelab은 교재의 "모의 실험 보고서", lab report는 "실험 보고서" 문항에 답하는 것이 전부다** (조교 답변, `references/course.md`). 논설실의 목표·요약·토론 틀을 쓰지 않는다. 교재 문항은 `ingest.py`가 쪽 번호와 함께 `requirements.yaml` 초안으로 뽑는다.
 
 ## 측정 사진과 최종본
-[측정 사진과 최종 통합본 확인](references/measurement-delivery.md)을 읽고 측정 화면을 표에 연결한다. 커서 사진 전체가 요구되면 원본별로 최종 PDF에서 대조한다. 회이실 통합 제출은 예비 → 결과 순서다. 같은 Lab에서 두 종류를 각각 검토·전달한 뒤 공통 엔진의 `submission.py prepare … combined`로 단일 PDF를 만든다. 개별 편집 원본은 보존한다. 예비만 요청한 단계에서 결과보고서를 임의로 채우지 않는다.
+[측정 사진과 최종 통합본 확인](references/measurement-delivery.md)을 읽고 측정 화면을 표에 연결한다. 커서 사진 전체가 요구되면 원본별로 최종 PDF에서 대조한다. 회이실 통합 제출은 예비 → 결과 순서다. 같은 Lab에서 두 종류를 각각 검토·전달한 뒤 공통 엔진의 `submission.py prepare … combined`로 단일 PDF를 만든다. 개별 편집 원본은 보존한다. 통합본 이름은 `labNN_학번_이름_예비및실험보고서.pdf`이고 `prepare`가 합친 쪽을 검토본과 픽셀 단위로 대조한다. 제출 요청이 있으면 `etl.py submit courses/circuit/labNN combined --yes`로 올린다. eTL 과제는 교재 단원 번호로 올라오므로 `meta.yaml`에 `textbook_experiment`를 둔다 (Lab05 = 15단원). 예비만 요청한 단계에서 결과보고서를 임의로 채우지 않는다.
 
 ## 도구
 | 할 일 | 방법 |

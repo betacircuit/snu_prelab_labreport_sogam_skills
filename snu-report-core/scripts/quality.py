@@ -268,6 +268,39 @@ def check_requirements(lab_dir: Path, kind: str, manuscript: str) -> list[str]:
     return errors
 
 
+LOOSE_PAGE = 0.30     # 마지막이 아닌 쪽에서 본문 아래가 이만큼 비면 "띄엄띄엄" (2026-10-07 사용자 지적)
+SHORT_LAST = 0.12     # 마지막 쪽 내용이 본문 높이의 이만큼도 안 되면 몇 줄만 넘어간 것
+
+
+def layout_warnings(docx: Path, pdf: Path) -> list[str]:
+    """렌더링한 PDF에서 쪽마다 본문 영역(위아래 여백 안)이 어디까지 찼는지 잰다. 쪽 번호·머리글은 뺀다."""
+    import pymupdf
+    section = Document(docx).sections[0]
+    top, bottom = section.top_margin.pt, section.bottom_margin.pt
+    fills = []
+    with pymupdf.open(pdf) as document:
+        for page in document:
+            lo, hi = top - 2, page.rect.height - bottom + 2
+            spans = [(b[1], b[3]) for b in page.get_text("blocks") if b[4].strip() and b[1] >= lo and b[3] <= hi]
+            spans += [(i["bbox"][1], i["bbox"][3]) for i in page.get_image_info() if i["bbox"][3] > lo and i["bbox"][1] < hi]
+            spans += [(d["rect"].y0, d["rect"].y1) for d in page.get_drawings()
+                      if d["rect"].y1 > lo and d["rect"].y0 < hi and d["rect"].height < hi - lo]
+            body = hi - lo
+            if not spans:
+                fills.append((0.0, 0.0))
+                continue
+            first = max(lo, min(y0 for y0, _ in spans))
+            last = min(hi, max(y1 for _, y1 in spans))
+            fills.append(((last - lo) / body, (last - first) / body))
+    warns = []
+    for n, (reach, _) in enumerate(fills[:-1], 1):
+        if 1 - reach > LOOSE_PAGE:
+            warns.append(f"[배치] {n}쪽 아래 {round((1 - reach) * 100)}%가 비어 있음 — 사진·그림을 줄이거나 다음 쪽 첫 블록을 당긴 뒤 다시 렌더링")
+    if len(fills) > 1 and fills[-1][1] < SHORT_LAST:
+        warns.append(f"[배치] 마지막 {len(fills)}쪽에 내용이 몇 줄뿐 — 앞쪽 사진을 줄여 한 쪽 안으로 당긴다")
+    return warns
+
+
 def render(docx: Path, renderer: Path | None = None, soffice: str | None = None, word: bool = False) -> dict:
     if word and (renderer or soffice):
         raise ValueError('--word는 --renderer/--soffice와 함께 사용할 수 없음')
@@ -324,6 +357,7 @@ def render(docx: Path, renderer: Path | None = None, soffice: str | None = None,
               "renderer": 'Microsoft Word' if word else str(renderer or 'LibreOffice')}
     pdf = folder / (docx.stem + ".pdf")
     record["pdf_sha256"] = digest(pdf) if pdf.is_file() else None
+    record["layout"] = layout_warnings(docx, pdf) if pdf.is_file() else []
     save_json(folder / "render.json", record)
     return record
 
@@ -344,11 +378,16 @@ def verify_render(docx: Path) -> dict:
     return record
 
 
-def review(docx: Path, pages: list[int]) -> dict:
+def review(docx: Path, pages: list[int], layout_ok: str | None = None) -> dict:
     record = verify_render(docx)
     expected = sorted(map(int, record["pages"]))
     if sorted(pages) != expected:
         raise ValueError("실제로 확인한 전체 쪽 번호를 중복 없이 명시해야 함")
+    if record.get("layout") and not (layout_ok or "").strip():
+        raise ValueError("빈 공간이 큰 쪽이 있음 — 고쳐서 다시 렌더링하거나, 줄일 수 없는 배치면 --layout-ok '이유':\n  "
+                         + "\n  ".join(record["layout"]))
+    if record.get("layout"):
+        record["layout_ok"] = layout_ok.strip()
     record["reviewed_pages"] = expected
     save_json(qa_dir(docx) / "review.json", record)
     return record
@@ -410,6 +449,7 @@ def main():
     parser.add_argument("--soffice")
     parser.add_argument('--word', action='store_true', help='Windows Microsoft Word로 읽기 전용 PDF/PNG 렌더링')
     parser.add_argument("--pages", help="실제로 이미지 확인한 모든 쪽 번호: 1,2,3")
+    parser.add_argument("--layout-ok", help="render의 [배치] 경고를 줄일 수 없는 이유 (예: 다음 쪽 회로도가 한 쪽 크기)")
     parser.add_argument("--lab-dir", type=Path)
     parser.add_argument("--kind", choices=["prelab", "report", "hw"])
     args = parser.parse_args()
@@ -419,12 +459,14 @@ def main():
             print(json.dumps(result, ensure_ascii=False, indent=2))
             return bool(result["errors"])
         if args.action == "render":
-            render(args.docx, args.renderer, args.soffice, args.word)
+            record = render(args.docx, args.renderer, args.soffice, args.word)
+            for warning in record.get("layout", []):
+                print("  배치 ⚠", warning)
             print("렌더링 완료, 전 쪽 이미지 검토 필요:", qa_dir(args.docx))
         elif args.action == "review":
             if not args.pages:
                 parser.error("--pages가 필요함")
-            review(args.docx, [int(n) for n in args.pages.split(",")])
+            review(args.docx, [int(n) for n in args.pages.split(",")], args.layout_ok)
             print("전 쪽 검토 기록 완료")
         else:
             if args.lab_dir is None or args.kind is None:

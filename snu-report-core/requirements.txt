@@ -9,3 +9,5 @@ openpyxl
 pymupdf
 kiwipiepy      # 한국어 형태소 분석 (style_check 어휘 반복 검사)
 spicelib       # SPICE raw 파일 읽기 (회로이론 LTspice·ngspice)
+requests       # eTL(Canvas) API (etl.py)
+playwright     # eTL 로그인 창·접수 화면 캡처 (etl.py). 브라우저는 설치된 Chrome·Edge를 쓴다

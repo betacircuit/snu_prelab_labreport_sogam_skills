@@ -107,22 +107,23 @@ def include_code(md: str, path: Path) -> tuple[str, list[str]]:
     return CODE_TAG.sub(rep, md), missing
 
 
-SAVE_FIGS = ("__h = findall(0, 'type', 'figure'); "
-             "for __i = 1:numel(__h), __n = __h(__i); if isobject(__n), __n = get(__n, 'Number'); end; "
-             "print(__h(__i), fullfile('{figs}', sprintf('fig%d.png', __n)), '-dpng', '-r200'); end")
+# MATLAB 변수 이름은 글자로 시작해야 한다 (__h는 실행 오류). 과제 코드의 변수와 겹치지 않게 snu_를 붙인다
+SAVE_FIGS = ("snu_h = findall(0, 'type', 'figure'); "
+             "for snu_i = 1:numel(snu_h), snu_n = snu_h(snu_i); if isobject(snu_n), snu_n = get(snu_n, 'Number'); end; "
+             "print(snu_h(snu_i), fullfile('{figs}', sprintf('fig%d.png', snu_n)), '-dpng', '-r200'); end")
 
 
 # 그림 수치 요약: 결과 사진에서 읽은 값(축 범위, 봉우리, 곡선 수)을 대조하는 용도. 보고서에는 넣지 않는다
-FIG_DATA = ("__fid = fopen('{out}', 'w'); __h = findall(0, 'type', 'figure'); "
-            "for __i = 1:numel(__h), __n = __h(__i); if isobject(__n), __n = get(__n, 'Number'); end; "
-            "__ax = flipud(findall(__h(__i), 'type', 'axes')); "   # 만든 순서 (subplot 위 칸부터)
-            "for __k = 1:numel(__ax), __a = __ax(__k); if strcmpi(get(__a, 'Tag'), 'legend'), continue; end; __xl = get(__a, 'XLim'); __yl = get(__a, 'YLim'); "
-            "__L = findall(__a, 'type', 'line'); __q = findall(__a, 'type', 'hggroup'); "
-            "fprintf(__fid, 'figure %d axes %d: xlim [%g, %g], ylim [%g, %g], lines %d, other %d\\n', __n, __k, __xl(1), __xl(2), __yl(1), __yl(2), numel(__L), numel(__q)); "
-            "for __m = 1:numel(__L), __x = get(__L(__m), 'XData'); __y = get(__L(__m), 'YData'); __nm = get(__L(__m), 'DisplayName'); "
-            "if isempty(__y) || ~isnumeric(__y), continue; end; [__y1, __i1] = max(__y(:)); [__y0, __i0] = min(__y(:)); "
-            "fprintf(__fid, '  line %d \"%s\": %d points, max %.4g at x = %.4g, min %.4g at x = %.4g\\n', __m, __nm, numel(__y), __y1, __x(__i1), __y0, __x(__i0)); "
-            "end; end; end; fclose(__fid);")
+FIG_DATA = ("snu_fid = fopen('{out}', 'w'); snu_h = findall(0, 'type', 'figure'); "
+            "for snu_i = 1:numel(snu_h), snu_n = snu_h(snu_i); if isobject(snu_n), snu_n = get(snu_n, 'Number'); end; "
+            "snu_ax = flipud(findall(snu_h(snu_i), 'type', 'axes')); "   # 만든 순서 (subplot 위 칸부터)
+            "for snu_k = 1:numel(snu_ax), snu_a = snu_ax(snu_k); if strcmpi(get(snu_a, 'Tag'), 'legend'), continue; end; snu_xl = get(snu_a, 'XLim'); snu_yl = get(snu_a, 'YLim'); "
+            "snu_L = findall(snu_a, 'type', 'line'); snu_q = findall(snu_a, 'type', 'hggroup'); "
+            "fprintf(snu_fid, 'figure %d axes %d: xlim [%g, %g], ylim [%g, %g], lines %d, other %d\\n', snu_n, snu_k, snu_xl(1), snu_xl(2), snu_yl(1), snu_yl(2), numel(snu_L), numel(snu_q)); "
+            "for snu_m = 1:numel(snu_L), snu_x = get(snu_L(snu_m), 'XData'); snu_y = get(snu_L(snu_m), 'YData'); snu_nm = get(snu_L(snu_m), 'DisplayName'); "
+            "if isempty(snu_y) || ~isnumeric(snu_y), continue; end; [snu_y1, snu_i1] = max(snu_y(:)); [snu_y0, snu_i0] = min(snu_y(:)); "
+            "fprintf(snu_fid, '  line %d \"%s\": %d points, max %.4g at x = %.4g, min %.4g at x = %.4g\\n', snu_m, snu_nm, numel(snu_y), snu_y1, snu_x(snu_i1), snu_y0, snu_x(snu_i0)); "
+            "end; end; end; fclose(snu_fid);")
 
 
 def run(path: Path, figs: Path | None = None, timeout: int = 600) -> int:

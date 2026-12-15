@@ -44,7 +44,7 @@ description: 서울대 기초전자기학 및 연습(기전연) MATLAB 실습 �
    - 동작 원리: 사진 속 코드·주석대로 계산 순서와 이유를 본인이 설명하듯 쓴다. 줄마다 읽어 주거나 코드에 없는 동작을 지어내지 않는다. 주제별 틀은 `references/topics.md`.
    - 수치: 아래 "결과 사진 판독".
 6. **문체 확인** — `python $E/hw_style.py hw.md --code code/HW1.m --strict`. 본문 표기·작업 맥락과 실제 주석을 검사하고, `hw-writing.md`에 따라 문장도 직접 읽는다. 주석을 바꿨으면 최종 코드를 다시 저장하고 촬영한다.
-7. **빌드·전달** — `python $E/build.py courses/em/hw01 hw --pdf`, 사진과 `HW1.m`이 다 오면 `requirements.yaml`(`scope.hw`, `kind: hw`)을 채워 `--final`. 이후 엔진 SKILL.md의 전달 순서(render → 전 쪽 확인 → review → deliver)를 거치면 `out/em/`에 DOCX·PDF·`HW1.m`·zip이 생긴다. 누락 표시나 `[확인 필요]`가 남으면 zip을 만들지 않는다. 전달 후 `submission.py prepare … hw`로 ZIP의 두 파일을 검토본과 대조한다. 렌더링을 못 했으면 초안으로 남긴다.
+7. **빌드·전달** — `python $E/build.py courses/em/hw01 hw --pdf`, 사진과 `HW1.m`이 다 오면 `requirements.yaml`(`scope.hw`, `kind: hw`)을 채워 `--final`. 이후 엔진 SKILL.md의 전달 순서(render → 전 쪽 확인 → review → deliver)를 거치면 `out/em/`에 DOCX·PDF·`HW1.m`·zip이 생긴다. 누락 표시나 `[확인 필요]`가 남으면 zip을 만들지 않는다. 전달 후 `submission.py prepare … hw`로 ZIP의 두 파일을 검토본과 대조한다. 제출 요청이 있으면 `etl.py submit courses/em/hw01 hw --yes`로 올린다 (과제 이름 "실습N"). 렌더링을 못 했으면 초안으로 남긴다.
 
 ## 결과 사진 판독
 - 사진마다 figure 번호, 축 이름·범위·눈금, 곡선 수와 범례, subplot 배치를 먼저 확인하고 과제 조건과 맞는지 본다.

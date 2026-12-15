@@ -19,6 +19,8 @@
  12. 같은 서술어가 한 문단에 3번 이상 — 고치는 법은 문장을 합치거나 줄이기. 억지 유의어로 돌려 막지 않는다
  13. 수치 과다: 표·수식 밖 한 문장에 숫자 4개 이상, 또는 문서 전체가 문장당 숫자 1.6개 이상 (판독값 나열)
  14. 정밀도: 표·수식 밖 본문에 유효숫자 5자리 이상인 숫자 (2000.13 Hz, −41.236 μs) — 원값은 표·사진에
+ 15. 같은 문장: 12자 이상 같은 문장이 두 번 이상 (문항마다 되풀이한 설정·한계 설명)
+ 16. 값 불일치: 본문 값이 표 값과 0.2% 안에서 다른데 표 값을 반올림한 값도 아님 (1.7067 vs 1.7066)
      뜻이 바뀌어 바꿀 수 없는 말(LED가 켜지다 등)은 원고에 <!-- 어휘 허용: 켜다, 따르다 --> 로 적어 둔다.
      형태소 분석은 kiwipiepy. 없으면 ~하다/~되다 서술어만 본다.
 """
@@ -30,6 +32,7 @@ import re
 import statistics
 import sys
 from collections import Counter
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 CONNECTIVES = ["따라서", "또한", "즉", "한편", "그러므로", "이는", "이때", "그리고", "하지만", "그러나", "다만"]
@@ -153,6 +156,29 @@ def number_warnings(paras: list[str]) -> list[str]:
     return warns
 
 
+def table_value_warnings(md: str, paras: list[str]) -> list[str]:
+    """본문 1.7067, 표 1.7066처럼 같은 값을 다르게 옮긴 곳. 표 값을 반올림한 본문(1.71)은 맞다."""
+    table = {Decimal(x.replace("−", "-")) for ln in md.splitlines() if ln.lstrip().startswith("|")
+             for x in NUM_RE.findall(ln.replace("−", "-")) if "." in x}
+    warns = []
+    for x in dict.fromkeys(x for p in paras for x in NUM_RE.findall(p.replace("−", "-")) if "." in x):
+        decimals = len(x.split(".")[1])
+        value = Decimal(x)
+        if decimals < 2 or any(t.quantize(Decimal(1).scaleb(-decimals), ROUND_HALF_UP) == value for t in table):
+            continue
+        near = [t for t in table if t and abs(t - value) <= abs(t) * Decimal("0.002")]
+        if near:
+            warns.append(f"[값 불일치] 본문 {x}, 표 {near[0]} — 같은 값이면 표 값을 반올림해 쓴다 (본문은 2–3자리)")
+    return warns
+
+
+def repeated_sentences(sents: list[str]) -> list[str]:
+    """같은 문장(설정·한계 설명)을 문항마다 되풀이하지 않는다."""
+    count = Counter(re.sub(r"\s+", "", s) for s in sents)
+    return [f"[같은 문장] \"{key[:30]}…\" {n}번 → 처음 한 곳에만 쓰고 나머지는 뺀다"
+            for key, n in count.items() if n >= 2 and len(key) >= 12]
+
+
 def strip_md(text: str) -> str:
     text = re.sub(r"(?s)```.*?```", "", text)
     text = re.sub(r"(?s)\$\$.*?\$\$", " ", text)
@@ -261,6 +287,9 @@ def check(md: str) -> list[str]:
     warns += lexical_warnings(md, paras)
     # 13–14. 수치 과다·정밀도 (표·수식·제목은 strip_md에서 이미 빠졌다)
     warns += number_warnings(paras)
+    # 15–16. 같은 문장 되풀이, 표와 다른 본문 값
+    warns += repeated_sentences(all_sents)
+    warns += table_value_warnings(md, paras)
     # 문서 전체 어미 분포
     ends = Counter(ending(s) for s in all_sents)
     if all_sents:

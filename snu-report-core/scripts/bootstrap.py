@@ -17,6 +17,7 @@
   2. pandoc (docx 변환)                         6. MCP 등록: Claude Code, Codex, Claude 앱
   3. LTspice (Windows·macOS)                    7. 스킬 등록: Claude Code 플러그인, Codex(~/.agents/skills)
   4. ngspice (macOS·Linux, 넷리스트 검증)       8. pdftotext (macOS·Linux, 선택)
+  9. playwright (eTL 로그인 창, 선택 — 브라우저는 설치된 Chrome·Edge)
 Windows는 winget, macOS는 Homebrew, Linux는 apt-get을 쓴다.
 """
 from __future__ import annotations
@@ -38,7 +39,7 @@ REPO = "betacircuit/snu_prelab_labreport_sogam_skills"
 MARKET, PLUGIN = "snu-ece-skills", "snu-reports"
 SKILL_NAMES = sorted(p.name for p in SKILLS_DIR.iterdir() if (p / "SKILL.md").exists())   # 저장소 맨 위의 스킬 폴더 전부 (새 과목을 넣으면 자동)
 REQUIREMENTS = ENGINE.parent / "requirements.txt"
-PY_MODULES = ["yaml", "docx", "sympy", "schemdraw", "matplotlib", "numpy", "openpyxl", "pymupdf", "PIL", "kiwipiepy", "spicelib"]
+PY_MODULES = ["yaml", "docx", "sympy", "schemdraw", "matplotlib", "numpy", "openpyxl", "pymupdf", "PIL", "kiwipiepy", "spicelib", "requests"]
 WIN, MAC, LINUX = sys.platform == "win32", sys.platform == "darwin", sys.platform.startswith("linux")
 USER_ROOT = Path.home()
 DRY = False
@@ -179,6 +180,18 @@ def plugin_installed() -> bool:
     return f"{PLUGIN}@{MARKET}" in r.stdout
 
 
+def plugin_current() -> bool | None:
+    """Claude Code가 실제로 읽는 플러그인 사본이 이 저장소와 같은지. 기록 파일이 없으면 None (판단 불가).
+    플러그인이 목록에만 있고 옛 버전이면 스킬 변경이 반영되지 않는다."""
+    record = USER_ROOT / ".claude/plugins/installed_plugins.json"
+    try:
+        entries = json.loads(record.read_text(encoding="utf-8")).get("plugins", {}).get(f"{PLUGIN}@{MARKET}") or []
+    except (OSError, json.JSONDecodeError, AttributeError):
+        return None
+    paths = [Path(e["installPath"]) for e in entries if isinstance(e, dict) and e.get("installPath")]
+    return any(same_skills(p) for p in paths) if paths else None
+
+
 SKILL_ROOT: Path | None = None
 
 
@@ -186,7 +199,8 @@ def codex_skills_dir() -> Path:
     return SKILL_ROOT or USER_ROOT / ".agents/skills"
 
 
-def codex_skills_installed() -> bool:
+def same_skills(root: Path) -> bool:
+    """root 아래 스킬 폴더가 저장소 원본과 바이트 단위로 같은지 (실행 산출물·캐시 제외)."""
     if not SKILL_NAMES:
         return False
     for name in SKILL_NAMES:
@@ -194,10 +208,14 @@ def codex_skills_installed() -> bool:
             if (not source.is_file() or source.suffix in {".pyc", ".raw", ".log", ".db"}
                     or any(part in ("__pycache__", "build", "evals") for part in source.relative_to(SKILLS_DIR).parts)):
                 continue
-            target = codex_skills_dir() / name / source.relative_to(SKILLS_DIR / name)
+            target = root / name / source.relative_to(SKILLS_DIR / name)
             if not target.is_file() or source.read_bytes() != target.read_bytes():
                 return False
     return True
+
+
+def codex_skills_installed() -> bool:
+    return same_skills(codex_skills_dir())
 
 
 # ───────── 설치 동작 ─────────
@@ -253,9 +271,10 @@ def do_register_desktop() -> bool:
 
 def do_plugin() -> bool:
     c = claude_code()
-    r = sh([c, "plugin", "marketplace", "add", REPO])
-    if r.returncode and "already" not in (r.stdout + r.stderr).lower():
-        sh([c, "plugin", "marketplace", "update", MARKET])
+    sh([c, "plugin", "marketplace", "add", REPO])
+    sh([c, "plugin", "marketplace", "update", MARKET])   # 이미 있던 marketplace도 최신 커밋으로
+    if plugin_installed():   # install은 이미 깔린 옛 버전을 그대로 둔다
+        return sh([c, "plugin", "update", f"{PLUGIN}@{MARKET}"]).returncode == 0
     return sh([c, "plugin", "install", f"{PLUGIN}@{MARKET}"]).returncode == 0
 
 
@@ -303,6 +322,8 @@ def steps(a) -> list[tuple]:
     has_mcp_client = lambda: (use_claude and (bool(claude_code()) or claude_desktop_config() is not None)) or use_codex  # noqa: E731
     plan = [
         ("파이썬 패키지", True, True, lambda: not missing_modules(), do_python),
+        ("eTL 제출 (playwright)", False, True, lambda: importlib.util.find_spec("playwright") is not None,
+         lambda: pip(["playwright"])),
         ("pandoc", True, True, lambda: bool(find_tool("pandoc")),
          lambda: pkg_install("JohnMacFarlane.Pandoc", brew="pandoc", apt="pandoc")),
         ("LTspice", False, lt, lambda: bool(find_tool("ltspice")),
@@ -319,7 +340,7 @@ def steps(a) -> list[tuple]:
         ("MCP 등록: Codex", False, reg and lt and use_codex, mcp_registered_codex, do_register_codex),
         ("MCP 등록: Claude 앱", False, reg and lt and use_claude and claude_desktop_config() is not None, mcp_registered_desktop, do_register_desktop),
         ("스킬: Claude Code 플러그인", True, reg and use_claude and bool(claude_code()),
-         plugin_installed, do_plugin),
+         lambda: plugin_installed() and plugin_current() is not False, do_plugin),
         ("스킬: Codex (~/.agents/skills)", True, reg and use_codex, codex_skills_installed, do_codex_skills),
     ]
     return [step for step in plan if step[0].startswith("스킬:")] if a.skills_only else plan

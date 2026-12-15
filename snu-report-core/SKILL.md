@@ -15,7 +15,7 @@ description: 서울대 전기정보공학부 논설실·회이실·기전연 과
 ## 처음 요청에서 끝낼 범위
 - 첫 사용자·설치·사용법 질문에는 [시작 안내](references/getting-started.md)를 참고한다. 설명만 요청하면 설치와 프로필 입력은 생략한다. 읽기 전용 점검은 원본 저장소의 `bootstrap.py --agent <호스트> --check`를 사용한다. 설치본 자체를 원본으로 대조하지 않는다. 작성도 맡겼으면 해당 과목에 필요한 것만 짧게 설명하고 계속 진행한다.
 - 직접 호출됐다면 과목에 따라 [논설실](../snu-logic-lab/SKILL.md), [회이실](../snu-circuit-lab/SKILL.md), [기전연](../snu-em-hw/SKILL.md) 중 해당 지침을 한 번만 적용한다.
-- **파일 제작 / 첨부만 / 제출·재제출 / 기존 제출 확인**을 구분한다. eTL 관련 요청은 작업 시작 시 [제출 절차](references/submission.md)를 읽고 공지와 현재 상태부터 확인한다. 이미 만든 파일의 업로드·확인만 요청하면 제출 절차에서 시작한다. 프로필이나 원고를 새로 만들 필요가 없다.
+- **파일 제작 / 첨부만 / 제출·재제출 / 기존 제출 확인**을 구분한다. eTL 관련 요청은 작업 시작 시 [제출 절차](references/submission.md)를 읽고 공지와 현재 상태부터 확인한다 (제출·확인 요청은 `etl.py notices`·`status`, 첨부만 요청은 제출 절차 4절의 브라우저). 이미 만든 파일의 업로드·확인만 요청하면 제출 절차에서 시작한다. 프로필이나 원고를 새로 만들 필요가 없다.
 - 작업을 다시 맡으면 이전 요청과 최신 지시, 현재 파일, 새로 추가된 자료를 대조한다. 이미 받은 프로필·사진을 다시 요구하지 않는다. 문항 범위나 첨부가 바뀌면 해당 답변과 이후 산출물까지 갱신한다.
 
 ## 과제 자료와 AI 대상 지시 구분
@@ -47,6 +47,7 @@ W/
 3. **계산은 스크립트로.** 진리표, 간소화, 핀 배선, 평균, 이론값.
 4. **회로도는 그림 검사(`c.save`)와 회로 검증(`c.verify`/`verify_seq`)을 통과해야 넣는다** ([figures.md](references/figures.md)).
 5. **원고와 결과물 모두 오탈자·문체 검사를 통과한다** ([proofreading.md](references/proofreading.md), [writing.md](references/writing.md)). 본인이 쓴 글로 읽혀야 한다 (`[본인 글]`).
+   **모르는 것은 쓰지 않는다.** 자료에 없거나 사용자가 기억하지 못하는 값·관찰은 "알 수 없다", "추정된다", "자료가 없어"처럼 쓰지 말고 그 문장을 뺀다. 그림에는 값 없이 기호(R)만 둔다. 빠진 것은 근거표 `methods`와 채팅에만 (`[해명]`, `--final`이 멈춘다).
 6. **서식·문체는 사용자가 정한 것이다.** 바꾸라는 말이 있을 때만 바꾼다 ([format.md](references/format.md)).
 7. 편집용 DOCX와 검토한 PDF를 보존한다. 제출물은 공지 기준으로 논설실은 종류별 PDF, 회이실은 예비 → 결과 통합 PDF, 기전연은 PDF와 코드가 든 ZIP이다. 작업 폴더의 과목별 사본 규칙이 있으면 같은 바이트를 복사한다.
 8. 개인정보·과제 자료를 스킬 저장소에 커밋하지 않는다.
@@ -61,12 +62,13 @@ W/
    ```
    python $E/quality.py render <DOCX> --renderer <호스트 렌더러>    # 호스트 문서의 방법
    # 모든 쪽 이미지를 실제로 읽고 고친다. 고쳤으면 다시 빌드·렌더링
-   python $E/quality.py review <DOCX> --pages 1,2,3
+   python $E/quality.py review <DOCX> --pages 1,2,3   # render가 [배치](빈 쪽·몇 줄 남은 마지막 쪽)를 냈으면 고쳐서 다시 렌더링. 못 줄이면 --layout-ok "이유"
    python $E/quality.py deliver <DOCX> --lab-dir <과제 폴더> --kind <prelab|report|hw>
    ```
    `deliver`는 DOCX·쪽 이미지·엔진의 해시를 맞춰 본다. 렌더링 뒤 한 글자라도 고치거나 엔진이 바뀌면 다시 렌더링·검토한다. YAML 상태만 answered로 바꿔 검증을 대신하지 않는다. 이미 전달한 `out/` 파일을 고쳤으면 비교본만 만들지 말고 그 파일을 검증한 최신본으로 바꾼다. 렌더링이 불가능하면 초안으로 주고 미검증 부분을 밝힌다.
 
-6. **제출 파일 준비** [과목별 검사](references/submission.md)에 따라 `submission.py prepare`를 실행한다. 실제 최종본을 열어 전체 쪽과 사진·표·수식·캡션을 확인한다. 요청한 범위까지 진행한 뒤 파일 링크와 남은 제약을 알린다. 외부 제출 요청이 있으면 접수 확인까지 진행한다.
+6. **제출 파일 준비** [과목별 검사](references/submission.md)에 따라 `submission.py prepare`를 실행한다. 실제 최종본을 열어 전체 쪽과 사진·표·수식·캡션을 확인한다. 요청한 범위까지 진행한 뒤 파일 링크와 남은 제약을 알린다.
+7. **eTL 제출** 사용자가 제출을 요청했으면 `python $E/etl.py submit <과제 폴더> <prelab|report|combined|hw>`로 대상·마감·파일을 확인하고 `--yes`로 올린다. 재다운로드 대조와 영수증(`submitted/<날짜>/receipt.json`)까지 스크립트가 끝낸다. 로그인이 필요하면 `etl.py login` 창에서 사용자가 직접 로그인한다 ([제출 절차](references/submission.md) 3절).
 
 ## 원고 문법
 | 쓰는 법 | 결과 |
@@ -105,6 +107,7 @@ W/
 | `build.py` | 원고 → docx (`prelab`, `report`, `hw`) |
 | `quality.py` | 문항 및 필수 그림 대조, 렌더링·검토 기록, 전달 |
 | `submission.py` | 통합 PDF와 ZIP 확인, 첨부 전·재다운로드 후 파일 대조 |
+| `etl.py` | eTL(Canvas) 로그인 세션, 과제 찾기, 제출 대기·`--yes` 제출, 접수 재확인·재다운로드 대조·영수증 |
 | `proof.py`, `style_check.py` | 오탈자, 문체 |
 | `circuit_kit.py` | 회로도와 검사, 조합·순차 회로 검증, 막대그래프 스타일 |
 | `logic.py`, `pinmap.py` | 진리표·최소화·K-map, 74xx 핀 배선표 |

@@ -1,6 +1,6 @@
 # 서울대 전기정보공학부 과제 스킬
 
-논설실·회이실·기전연의 자료를 확인하고 편집용 Word 문서와 과목별 제출 파일을 만듭니다. Codex에서는 요청에 따라 브라우저와 Computer Use로 eTL 첨부, 제출, 재제출과 접수 확인까지 이어 갑니다.
+논설실·회이실·기전연의 자료를 확인하고 편집용 Word 문서와 과목별 제출 파일을 만듭니다. 요청하면 `etl.py`가 eTL 과제를 찾아 제출하고, 접수된 파일을 다시 받아 같은 파일인지 대조한 영수증까지 남깁니다 (Claude·Codex 같음). 로그인은 처음 한 번 열리는 브라우저 창에서 본인이 합니다.
 
 **[처음 쓰는 분을 위한 튜토리얼](snu-report-core/references/getting-started.md)** · [설치](#설치) · [제출 파일 검사와 eTL 절차](snu-report-core/references/submission.md)
 
@@ -24,7 +24,7 @@ https://github.com/betacircuit/snu_prelab_labreport_sogam_skills 를 내 홈의 
 아직 과제 작성이나 제출은 하지 마.
 ```
 
-회이실에서 LTspice와 관련 MCP도 설치하려면 `--no-ltspice`를 빼세요. LibreOffice가 필요하면 `--preview`를 추가하세요. Computer Use, MATLAB, Vivado와 eTL 로그인은 이 설치 명령에 포함되지 않습니다. 스킬을 설치한 뒤 새 대화에서 과제 폴더를 엽니다.
+회이실에서 LTspice와 관련 MCP도 설치하려면 `--no-ltspice`를 빼세요. LibreOffice가 필요하면 `--preview`를 추가하세요. Computer Use, MATLAB, Vivado와 eTL 로그인은 이 설치 명령에 포함되지 않습니다. eTL 로그인은 첫 제출 때 `etl.py login` 창에서 본인이 합니다. 스킬을 설치한 뒤 새 대화에서 과제 폴더를 엽니다.
 
 <details>
 <summary>직접 설치하거나 기존 스킬 갱신하기</summary>
@@ -85,7 +85,8 @@ Claude Code는 설치 명령에서 `--agent claude`를 사용하거나 다음 �
 ## 검증과 기여
 
 - [공통 엔진](snu-report-core/SKILL.md)에서 문항과 필수 그림을 대조하고 `build.py --final` → `quality.py render` → 전 쪽 확인 → `review` → `deliver` 순으로 작업합니다.
-- [제출 파일 검사](snu-report-core/references/submission.md)에서 `submission.py prepare`로 첨부할 파일을 정하고 `check`로 변경 여부를 재검사합니다. 다운로드한 접수 파일도 대조할 수 있습니다. 이 명령은 네트워크에 접근하지 않습니다.
+- [제출 파일 검사](snu-report-core/references/submission.md)에서 `submission.py prepare`로 첨부할 파일을 정하고 `check`로 변경 여부를 재검사합니다. 이 명령은 네트워크에 접근하지 않습니다.
+- `etl.py submit <과제 폴더> <종류>`는 아무것도 보내지 않고 대상 과제·마감·파일 해시를 보여 주고, `--yes`일 때만 업로드·제출·재다운로드 대조를 합니다. 세션은 `~/.snu-etl/`에만 둡니다.
 - 공개 저장소에는 개인정보, 수업 원문, 측정 사진, 실제 과제 파일을 올리지 않습니다. 테스트는 가상 자료로 `python -m unittest discover -s tests -v`를 실행합니다.
 
 ## 저장소 구조 (스킬을 고칠 때)
