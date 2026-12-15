@@ -191,6 +191,16 @@ class InstallFreshnessTests(unittest.TestCase):
         self.install(stale=False)
         self.assertTrue(bootstrap.plugin_current())
 
+    def test_crlf_checkout_of_same_commit_is_current(self):
+        """Windows git은 플러그인 사본을 CRLF로 받는다. 줄바꿈만 다른 것은 같은 버전이다."""
+        self.install(stale=False)
+        skill = self.home / ".claude/plugins/cache/snu-ece-skills/snu-reports/0.0.1/snu-report-core/SKILL.md"
+        data = skill.read_bytes()
+        flipped = data.replace(b"\r\n", b"\n") if b"\r\n" in data else data.replace(b"\n", b"\r\n")
+        self.assertNotEqual(flipped, data)
+        skill.write_bytes(flipped)
+        self.assertTrue(bootstrap.plugin_current())
+
 
 if __name__ == "__main__":
     unittest.main()

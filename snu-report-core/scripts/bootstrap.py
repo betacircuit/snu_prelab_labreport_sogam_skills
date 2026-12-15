@@ -209,7 +209,9 @@ def same_skills(root: Path) -> bool:
                     or any(part in ("__pycache__", "build", "evals") for part in source.relative_to(SKILLS_DIR).parts)):
                 continue
             target = root / name / source.relative_to(SKILLS_DIR / name)
-            if not target.is_file() or source.read_bytes() != target.read_bytes():
+            # Windows git은 같은 커밋도 CRLF로 받는다. 줄바꿈만 다른 것은 같은 파일이다
+            if not target.is_file() or (source.read_bytes().replace(b"\r\n", b"\n")
+                                        != target.read_bytes().replace(b"\r\n", b"\n")):
                 return False
     return True
 
