@@ -1,6 +1,6 @@
 ---
 name: snu-report-core
-description: 서울대 전기정보공학부 과제 스킬(snu-logic-lab, snu-circuit-lab, snu-em-hw)이 함께 쓰는 공통 엔진 — 서식, 문체, 근거 규칙과 docx 빌드 스크립트. 단독 요청에는 쓰지 않고, 과목 스킬이 읽으라고 할 때 읽는다.
+description: 서울대 전기정보공학부 논설실·회이실·기전연 과제 스킬의 공통 엔진이다. 과목 스킬이 호출할 때와 첫 사용 안내, 설치 점검, 이미 만든 과제의 eTL 제출·접수 확인 요청에 사용한다.
 ---
 
 # snu-report-core

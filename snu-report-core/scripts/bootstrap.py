@@ -38,7 +38,7 @@ REPO = "betacircuit/snu_prelab_labreport_sogam_skills"
 MARKET, PLUGIN = "snu-ece-skills", "snu-reports"
 SKILL_NAMES = sorted(p.name for p in SKILLS_DIR.iterdir() if (p / "SKILL.md").exists())   # 저장소 맨 위의 스킬 폴더 전부 (새 과목을 넣으면 자동)
 REQUIREMENTS = ENGINE.parent / "requirements.txt"
-PY_MODULES = ["yaml", "docx", "sympy", "schemdraw", "matplotlib", "numpy", "openpyxl", "fitz", "kiwipiepy", "spicelib"]
+PY_MODULES = ["yaml", "docx", "sympy", "schemdraw", "matplotlib", "numpy", "openpyxl", "pymupdf", "PIL", "kiwipiepy", "spicelib"]
 WIN, MAC, LINUX = sys.platform == "win32", sys.platform == "darwin", sys.platform.startswith("linux")
 USER_ROOT = Path.home()
 DRY = False
@@ -187,9 +187,12 @@ def codex_skills_dir() -> Path:
 
 
 def codex_skills_installed() -> bool:
+    if not SKILL_NAMES:
+        return False
     for name in SKILL_NAMES:
         for source in (SKILLS_DIR / name).rglob("*"):
-            if not source.is_file() or any(part in ("__pycache__", "build", "evals") for part in source.parts) or source.suffix == ".pyc":
+            if (not source.is_file() or source.suffix in {".pyc", ".raw", ".log", ".db"}
+                    or any(part in ("__pycache__", "build", "evals") for part in source.relative_to(SKILLS_DIR).parts)):
                 continue
             target = codex_skills_dir() / name / source.relative_to(SKILLS_DIR / name)
             if not target.is_file() or source.read_bytes() != target.read_bytes():
@@ -275,7 +278,7 @@ def do_codex_skills() -> bool:
             raise RuntimeError(f"{dst}는 다른 폴더의 junction이다 — 명시적인 --skill-root를 사용한다")
         # 기존 설치에 사용자가 추가한 파일을 지우지 않는다.
         shutil.copytree(src, dst, dirs_exist_ok=True,
-                        ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "build", "evals"))
+                        ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "build", "evals", "*.raw", "*.log", "*.db"))
     return True
 
 
@@ -316,7 +319,7 @@ def steps(a) -> list[tuple]:
         ("MCP 등록: Codex", False, reg and lt and use_codex, mcp_registered_codex, do_register_codex),
         ("MCP 등록: Claude 앱", False, reg and lt and use_claude and claude_desktop_config() is not None, mcp_registered_desktop, do_register_desktop),
         ("스킬: Claude Code 플러그인", True, reg and use_claude and bool(claude_code()),
-         (lambda: False) if a.skills_only else plugin_installed, do_plugin),
+         plugin_installed, do_plugin),
         ("스킬: Codex (~/.agents/skills)", True, reg and use_codex, codex_skills_installed, do_codex_skills),
     ]
     return [step for step in plan if step[0].startswith("스킬:")] if a.skills_only else plan
@@ -350,8 +353,10 @@ def main():
     for name, required, applies, done, install in steps(a):
         if not applies:
             continue
-        ok = done()
-        print(f"  {'✓' if ok else ('✗' if required else '·')} {name}{'' if ok else ' — 없음'}")
+        refresh = a.skills_only and not a.check and name == "스킬: Claude Code 플러그인"
+        ok = not refresh and done()
+        detail = "갱신" if refresh else "없음 또는 버전 차이" if name.startswith("스킬:") else "없음"
+        print(f"  {'✓' if ok else ('✗' if required else '·')} {name}{'' if ok else ' — ' + detail}")
         if not ok:
             todo.append((name, required, done, install))
     if a.check or not todo:

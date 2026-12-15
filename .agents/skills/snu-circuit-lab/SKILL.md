@@ -1,6 +1,6 @@
 ---
 name: snu-circuit-lab
-description: 서울대 전기정보공학부 「회로이론 및 실험」의 prelab(예비보고서)과 lab report(결과보고서)를 Word(.docx)로 작성한다. "회로이론", "회로실험", "회로이론 및 실험"과 prelab·예비보고서·결과보고서·lab report 요청에 사용. 논리설계 및 실험은 snu-logic-lab.
+description: 서울대 회로이론 및 실험(회이실)의 예비보고서·결과보고서 작성, 측정 사진·LTspice 화면 대조, 예비와 결과 통합 PDF 제작, 요청한 eTL 제출·재제출 확인에 사용한다. 논설실은 snu-logic-lab을 쓴다.
 ---
 
 # snu-circuit-lab

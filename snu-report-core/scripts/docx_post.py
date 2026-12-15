@@ -404,6 +404,11 @@ def frame_all(doc, st: dict, usable_tw: float):
             i += 2 if cap is not None else 1
             continue
         i += 1
+    # 그림 문단을 틀로 옮긴 뒤에는 표와 그림 틀이 이웃할 수 있다.
+    # Word가 두 표를 합쳐 열 너비를 공유하지 않도록 마지막에 분리한다.
+    for element in list(body):
+        if element.tag == qn("w:tbl"):
+            _spacer_after(element)
     return n_tbl, n_fig
 
 
@@ -436,6 +441,21 @@ def dash_bullets(doc) -> int:
         for old in ppr.findall(qn("w:ind")):
             ppr.remove(old)
         ppr.append(_el("w:ind", **{"w:left": 400 * (ilvl + 1), "w:hanging": 200 if ilvl else 300}))
+    # pandoc이 번호 목록마다 붙이는 startOverride(=1) 때문에 Word가 둘째 항목에서 번호를 다시 1로 시작하는
+    # 경우가 있다 (1. 1. 2.). 그 abstractNum을 쓰는 목록이 하나뿐이면 override가 없어도 1부터 시작하므로 지운다.
+    users: dict[str, int] = {}
+    for num in numbering.findall(qn("w:num")):
+        a = num.find(qn("w:abstractNumId"))
+        if a is not None:
+            users[a.get(qn("w:val"))] = users.get(a.get(qn("w:val")), 0) + 1
+    for num in numbering.findall(qn("w:num")):
+        a = num.find(qn("w:abstractNumId"))
+        if a is None or users.get(a.get(qn("w:val"))) != 1:
+            continue
+        for ov in num.findall(qn("w:lvlOverride")):
+            so = ov.find(qn("w:startOverride"))
+            if so is not None and so.get(qn("w:val")) == "1" and len(ov) == 1:
+                num.remove(ov)
     return n
 
 
@@ -664,9 +684,9 @@ def postprocess(docx_path, st: dict):
                 int(float(frames.get("max_width_mm", 140))*36000))
     max_h = min(int((section.page_height - section.top_margin - section.bottom_margin) *
                    float(frames.get("max_height_fraction", 0.55))),
-                int(float(frames.get("max_height_mm", 95))*36000))
+                int(float(frames.get("max_height_mm", 70))*36000))
     res["images_resized"] = fit_images(doc, max_w, max_h,
-                                       int(float(frames.get("portrait_max_height_mm", 80))*36000))
+                                       int(float(frames.get("portrait_max_height_mm", 60))*36000))
     if st.get("frames", {}).get("enabled", True):
         res["frames"] = frame_all(doc, st, usable_tw)
     if not st.get("spacing", {}).get("auto_space_latin", False):
@@ -700,10 +720,14 @@ def space_after_figures(doc, st: dict) -> int:
 
 def keep_related_content(doc) -> int:
     """도입 설명과 직후의 식/그림을 붙인다. 문항 전체를 한 덩어리로 묶지 않는다."""
+    from math_layout import is_display
     children = list(doc.element.body)
     count = 0
     for index, element in enumerate(children[:-1]):
         following = children[index + 1]
+        # 독립 수식끼리 또는 수식 뒤 그림까지 긴 keepNext 사슬로 묶지 않는다.
+        if element.tag == qn("w:p") and is_display(element):
+            continue
         if p_style(following) == "MissingFigure":
             if element.tag == qn("w:tbl"):
                 rows = element.findall(qn("w:tr"))
@@ -735,7 +759,10 @@ def keep_related_content(doc) -> int:
         )
         # 짧은 도입만 그림과 묶는다. 긴 본문까지 묶으면 큰 빈칸이 생긴다.
         figure = following.tag == qn("w:tbl") and following.find(".//" + qn("w:drawing")) is not None
-        if display_math or calculation_intro or figure_intro or (figure and len(p_text(element)) <= 240):
+        # "~은 다음과 같다." 뒤의 짧은 데이터 표(8행 이하, 행끼리 붙어 있음)는 도입 문장과 같은 쪽에 둔다.
+        short_table = (following.tag == qn("w:tbl") and not figure
+                       and len(following.findall(qn("w:tr"))) <= 8)
+        if display_math or calculation_intro or figure_intro or ((figure or short_table) and len(p_text(element)) <= 240):
             _set_child(_ppr(element), "w:keepNext")
             count += 1
     return count

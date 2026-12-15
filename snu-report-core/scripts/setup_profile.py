@@ -28,7 +28,7 @@ ID_RE = re.compile(r"^\d{4}-\d{5}$")
 NAME_RE = re.compile(r"^[가-힣A-Za-z]{2,20}$")
 REQUIREMENTS = ENGINE.parent / "requirements.txt"
 PY_MODULES = {"yaml": "pyyaml", "docx": "python-docx", "sympy": "sympy", "schemdraw": "schemdraw",
-              "matplotlib": "matplotlib", "numpy": "numpy", "openpyxl": "openpyxl", "fitz": "pymupdf",
+              "matplotlib": "matplotlib", "numpy": "numpy", "openpyxl": "openpyxl", "pymupdf": "pymupdf", "PIL": "Pillow",
               "kiwipiepy": "kiwipiepy", "spicelib": "spicelib"}
 
 # (항목, 필수 여부, 질문)

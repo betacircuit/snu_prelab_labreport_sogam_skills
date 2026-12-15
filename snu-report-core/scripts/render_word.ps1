@@ -18,10 +18,10 @@ try {
     try {
         $reportDocument.ExportAsFixedFormat($reportOutput, 17)
     } finally {
-        $reportDocument.Close(0)
+        $reportDocument.Close([ref]0)
         [void][Runtime.InteropServices.Marshal]::ReleaseComObject($reportDocument)
     }
 } finally {
-    $reportWord.Quit(0)
+    $reportWord.Quit([ref]0)
     [void][Runtime.InteropServices.Marshal]::ReleaseComObject($reportWord)
 }

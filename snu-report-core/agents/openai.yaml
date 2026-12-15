@@ -1,0 +1,4 @@
+interface:
+  display_name: "서울대 전기정보 과제 시작하기"
+  short_description: "논설실·회이실·기전연 첫 사용 안내와 제출 파일 및 접수 확인"
+  default_prompt: "$snu-report-core로 처음 시작할 때 과목별로 준비할 자료와 요청 예시를 알려 줘."

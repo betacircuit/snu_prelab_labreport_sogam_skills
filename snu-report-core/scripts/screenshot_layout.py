@@ -52,7 +52,7 @@ def normalize_screenshots(markdown, source_dir, lab_dir, style):
                 with Image.open(path) as picture:
                     width, height = picture.size
                 width_pt, height_pt = width / source_pitch * target, height / source_pitch * target
-                limit = frames.get('portrait_max_height_mm', 80) if height / width >= 1.25 else frames.get('max_height_mm', 95)
+                limit = frames.get('portrait_max_height_mm', 60) if height / width >= 1.25 else frames.get('max_height_mm', 70)
                 if width_pt > maximum_width + .05 or height_pt > limit * 72 / 25.4 + .05:
                     raise ValueError(f'{src}: equal text scale exceeds figure bounds; crop margins or split the screenshot')
                 attr = re.sub(r'(?<![\w-])(?:line-px|width|height)=[^\s}]+', '', attr)

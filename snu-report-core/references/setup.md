@@ -1,7 +1,7 @@
 # 처음 설정 — 사용자에게 물을 최소한의 정보
 
 누가 쓰든 같은 스킬로 돌아가도록, 사람마다 다른 정보는 작업 폴더의 `profile.yaml`과 `courses/<과목>/course.yaml`에만 둔다.
-작업을 시작할 때마다 먼저 확인하고, 빠진 것만 한 번에 묻는다. `$E`는 엔진 `scripts/` 폴더 (엔진 SKILL.md "경로").
+새 과제 작성이나 수정에 필요한 정보를 먼저 확인하고, 빠진 것만 한 번에 묻는다. `$E`는 엔진 `scripts/` 폴더 (엔진 SKILL.md "경로").
 
 ## 1. 확인
 ```bash
@@ -9,7 +9,7 @@ python $E/setup_profile.py --check --course <과목>   # logic, circuit, em
 ```
 `ok`가 나오면 바로 작업한다.
 - `need:` 줄은 묻지 않고 처리한다.
-  - 프로그램·패키지: 줄 끝의 `python $E/bootstrap.py --agent <codex|claude> --yes --deps-only`를 그대로 실행한다 (파이썬 패키지, pandoc, SPICE를 OS에 맞게 설치). 실패한 단계는 출력을 보고 고친 뒤 다시 돌린다.
+  - 프로그램·패키지: 줄 끝의 `python $E/bootstrap.py --agent <codex|claude> --yes --deps-only`를 그대로 실행한다 (파이썬 패키지, pandoc, SPICE를 OS에 맞게 설치). 논설실·기전연만 쓰면 `--no-ltspice`를 붙인다. 실패한 단계는 출력을 보고 고친 뒤 다시 돌린다.
   - 작업 폴더 없음: 현재 폴더에서 `python $E/setup_profile.py --init` (홈 폴더 자체면 `~/snu-reports`를 만들고 `--root ~/snu-reports --init`). 만든 곳을 한 줄로 알린다.
 - `missing:` 줄이 나오면 그 질문들만 모아 **한 메시지로** 묻는다.
 
@@ -50,5 +50,5 @@ python $E/setup_profile.py --style-sample <본인 보고서 .txt 경로>
   ```
 
 ## 4. 지키기
-- 이름, 학번, 조를 추측하지 않는다. 채팅 기록이나 파일명에서 보이더라도 한 번 확인받고 저장한다.
+- 이름, 학번, 조를 추측하지 않는다. 사용자가 직접 알려 준 정보와 기존 설정은 재사용한다. 다른 사람의 예시나 파일명만으로 프로필을 채우지 않는다.
 - 다른 사람의 정보(조원 학번 등)는 사용자가 준 만큼만 저장한다.

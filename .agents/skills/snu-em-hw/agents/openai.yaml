@@ -1,4 +1,4 @@
 interface:
   display_name: "기초전자기학 MATLAB 과제"
-  short_description: "기전연 본인 MATLAB 화면과 원본 코드로 제출 보고서 작성"
-  default_prompt: "$snu-em-hw로 첨부 자료의 문항과 근거에 맞는 보고서를 작성해 줘."
+  short_description: "기전연 최신 스켈레톤과 컬러 화면을 확인하고 제출 ZIP 검증"
+  default_prompt: "$snu-em-hw로 실습 자료와 스켈레톤을 대조하고 최종 코드와 보고서 PDF를 ZIP으로 묶어 줘."

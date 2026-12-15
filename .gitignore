@@ -10,3 +10,8 @@ __pycache__/
 *.pyc
 .DS_Store
 ~$*.docx
+
+# LTspice sample outputs (may contain local paths)
+snu-circuit-lab/examples/*.raw
+snu-circuit-lab/examples/*.log
+snu-circuit-lab/examples/*.db

@@ -130,7 +130,7 @@ class QualityTests(unittest.TestCase):
         quality.save_json(folder / "render.json", {"docx_sha256":quality.digest(self.docx), "pages":pages, "pdf_sha256":None})
 
     def record_build(self):
-        quality.record_build(self.docx, self.lab, "report", ROOT / "snu-report-core/templates/style.yaml")
+        quality.record_build(self.docx, self.lab, "report", ROOT / "snu-report-core/templates/style.yaml", final=True)
 
     def test_good_requirements(self):
         self.assertEqual(quality.check_requirements(self.lab, "report", self.raw), [])

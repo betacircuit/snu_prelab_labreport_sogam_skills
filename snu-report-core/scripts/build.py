@@ -174,7 +174,7 @@ _FUNCS = ("sinh", "cosh", "tanh", "sin", "cos", "tan", "cot", "sec", "csc", "exp
 _FUNC_RE = re.compile(r"(?<![\\A-Za-z])(sinc|" + "|".join(_FUNCS) + r")(?![A-Za-z])")
 _UATOM = r"(?:[pnuµμmckMG]?(?:Hz|Wb|rad|dB|V|A|Ω|F|H|s|m|C|N|J|W|T|S|g|K)|\\Omega)(?:\^\{?-?\d+\}?)?"
 _UNIT_RE = re.compile(r"(?P<pre>[\d}])(?P<sp>\s*(?:\\[ ,;:]|~)\s*|\s+)(?P<u>" + _UATOM +
-                      r"(?:\s*(?:/|\\cdot|\\[ ,;])\s*" + _UATOM + r")*)(?![A-Za-z{])")
+                      r"(?:\s*(?:/|\\cdot|\\[ ,;])\s*" + _UATOM + r")*)(?![A-Za-z{_])")
 _PROTECT_RE = re.compile(r"\\(?:text|mathrm|operatorname|mathit|mathbf)\s*\{[^{}]*\}")
 
 
@@ -204,7 +204,7 @@ def space_all_math(text: str, op_space=True) -> str:
     return "".join(parts)
 
 NBSP = "\u00a0"
-UNIT_RE = re.compile(r"(?<=\d) (?=(?:ns|us|ms|s|mV|V|mA|Ω|kΩ|MΩ|pF|nF|uF|Hz|kHz|MHz)(?![A-Za-z]))")
+UNIT_RE = re.compile(r"(?<=\d) (?=(?:ns|us|μs|ms|s|mV|V|Vpp|mA|Ω|kΩ|MΩ|pF|nF|uF|μF|mH|Hz|kHz|MHz)(?![A-Za-z]))")
 SHORT_EQ_RE = re.compile(r"(?<![A-Za-z0-9_\\{])([A-Za-z]) = ([A-Za-z0-9.]{1,4})(?![A-Za-z0-9_.])")
 
 
@@ -466,6 +466,9 @@ def build(lab_dir: Path, kind: str, final=False, pdf=False, style_path: Path | N
     code_names = [w for w in proof_warns if w.startswith("[표기]")]
     if code_names:   # atan2·numpy 같은 계산 프로그램 이름은 교재 표기(tan⁻¹, ∠)로 바꿔야 만든다
         sys.exit(f"✗ 프로그래밍 함수 이름이 본문·수식에 {len(code_names)}곳 — 위 [표기]를 교재 표기로 고친 뒤 다시 빌드")
+    grader_notes = [w for w in proof_warns if w.startswith(("[해명]", "[추측]"))]
+    if final and grader_notes:   # 판단 근거·한계 해명은 근거표와 채팅으로. 보고서에는 정한 결과만 사실로 쓴다
+        sys.exit(f"✗ --final: 채점자에게 하는 해명·추측 {len(grader_notes)}곳 — 근거와 문항을 대조해 불필요한 해명을 덜고 필요한 한계는 구체적으로 쓴 뒤 다시 빌드 (writing.md)")
 
     code = lab_dir / "code" / f"HW{v['lab_num']}.m" if kind == "hw" else None
     if code is not None:   # 기초전자기학 HW: 같이 내는 MATLAB 코드 검사 (mcode.py)
@@ -477,7 +480,7 @@ def build(lab_dir: Path, kind: str, final=False, pdf=False, style_path: Path | N
         else:
             notes, info = mcheck(code)
             for w in notes:
-                print("  코드 — 본인에게 알릴 것 (코드는 고치지 않는다):", w, file=sys.stderr)
+                print("  코드 — 제출 조건 확인:", w, file=sys.stderr)
             for w in info:
                 print("  코드 — 참고:", w, file=sys.stderr)
         from hw_style import prose_issues, comment_issues
@@ -502,7 +505,7 @@ def build(lab_dir: Path, kind: str, final=False, pdf=False, style_path: Path | N
                     missing_photos.append(f"문제 {n} {label} 사진 (figs/p{n}_{kind_}.png)")
                 missing_photos += [f"문제 {n} {label} 사진 파일 {r} 없음" for r in refs if not (lab_dir / r).exists()]
         if missing_photos:
-            msg = "본인이 찍은 MATLAB 사진이 아직 없다 — 대신 그리지 말고 본인에게 받는다:\n  - " + "\n  - ".join(missing_photos)
+            msg = "MATLAB 화면이 빠졌다 — 요청 범위에서 실제 화면을 촬영하거나 누락 사진을 받는다:\n  - " + "\n  - ".join(missing_photos)
             if final:
                 sys.exit("✗ --final: " + msg)
             print("⚠ " + msg + "\n  (초안에는 한 줄 누락 표시를 넣는다)", file=sys.stderr)
@@ -515,7 +518,7 @@ def build(lab_dir: Path, kind: str, final=False, pdf=False, style_path: Path | N
     if placeholders:
         print(f"⚠ 누락 그림 {len(placeholders)}개 (초안 한 줄 표시): " + ", ".join(placeholders), file=sys.stderr)
         if final:
-            sys.exit("✗ --final: 사진이 아직 없는 자리가 있다 — 사진을 받아 figs/에 넣고 다시 빌드")
+            sys.exit("✗ --final: 사진이 빠졌다 — 실제 자료를 확인해 figs/에 넣고 다시 빌드")
 
     from screenshot_layout import normalize_screenshots
     raw = normalize_screenshots(raw, src_dir, lab_dir, st)
@@ -550,7 +553,7 @@ def build(lab_dir: Path, kind: str, final=False, pdf=False, style_path: Path | N
         one_column_cover(out_docx)
     print("✓", out_docx)
     for w in check_text(docx_text(out_docx), is_docx=True):   # 빌드 결과를 다시 읽어 확인 (원고 검사와 겹치지 않는 것만)
-        if w.startswith(("[제목 번호]", "[참조]", "[표시]", "[괄호]", "[표기]")):
+        if w.startswith(("[제목 번호]", "[참조]", "[표시]", "[괄호]", "[표기]", "[해명]", "[추측]")):
             print("  결과물 ⚠", w, file=sys.stderr)
     # 렌더링과 검토가 끝나기 전 사본은 초안 경로에만 둔다.
     ws = find_workspace(lab_dir)
@@ -581,7 +584,7 @@ def build(lab_dir: Path, kind: str, final=False, pdf=False, style_path: Path | N
     structure = check_docx(out_docx)
     if final and structure["errors"]:
         sys.exit("✗ --final: " + "; ".join(structure["errors"]))
-    record_build(out_docx, lab_dir, kind, style_path)
+    record_build(out_docx, lab_dir, kind, style_path, final=final)
     if ws:
         shutil.copy2(out_docx, deliver / out_docx.name)  # 배치 보정 이후 동일 초안
     if pdf and not find_tool("soffice"):

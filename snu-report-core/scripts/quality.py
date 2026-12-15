@@ -26,7 +26,11 @@ STATUS = re.compile(r"\[(?:TODO|미제공|확인 필요|판독 불가|미측정|
 
 
 def digest(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    sha = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1 << 20), b""):
+            sha.update(chunk)
+    return sha.hexdigest()
 
 
 def engine_fingerprint() -> dict:
@@ -46,7 +50,7 @@ def save_json(path: Path, data: dict):
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-def record_build(docx: Path, lab_dir: Path, kind: str, style_path: Path):
+def record_build(docx: Path, lab_dir: Path, kind: str, style_path: Path, *, final: bool):
     """원고·설정·문항 원문·그림을 생성 시점에 묶어 둔다."""
     import yaml
     from build import SRC
@@ -59,6 +63,8 @@ def record_build(docx: Path, lab_dir: Path, kind: str, style_path: Path):
     default_course = course_skills().get(lab_dir.parent.name)
     if default_course:
         paths.append(default_course / "course.yaml")
+    if kind == "report":
+        paths.append(lab_dir / "report" / "evidence.yaml")
     if kind == "hw":
         from build import load_vars
         paths.append(lab_dir / "code" / f"HW{load_vars(lab_dir, kind)['lab_num']}.m")
@@ -82,7 +88,9 @@ def record_build(docx: Path, lab_dir: Path, kind: str, style_path: Path):
         if not resolved.is_file():
             missing_images.append(image)
     inputs = {str(p.resolve()): digest(p) if p.is_file() else None for p in paths}
-    save_json(qa_dir(docx) / "build.json", {"kind": kind, "lab_dir": str(lab_dir.resolve()),
+    for name in ("render.json", "review.json", "delivery.json"):
+        (qa_dir(docx) / name).unlink(missing_ok=True)
+    save_json(qa_dir(docx) / "build.json", {"kind": kind, "lab_dir": str(lab_dir.resolve()), "final": final,
               "docx_sha256": digest(docx), "inputs": inputs, "missing_images": missing_images,
               "engine_sha256": engine_fingerprint()})
 
@@ -91,6 +99,8 @@ def verify_build(docx: Path, lab_dir: Path, kind: str):
     record = json.loads((qa_dir(docx) / "build.json").read_text(encoding="utf-8"))
     if record.get('engine_sha256') != engine_fingerprint():
         raise ValueError('생성 엔진이 변경됐거나 버전 기록이 없음 — 최신 엔진으로 다시 빌드·렌더링·검토')
+    if record.get("final") is not True:
+        raise ValueError("초안은 전달할 수 없음 — build.py --final로 다시 빌드")
     if record.get("missing_images"):
         raise ValueError("누락 사진이 있는 초안 — 자료를 넣고 다시 빌드")
     if record.get("kind") != kind or record.get("lab_dir") != str(lab_dir.resolve()) or record.get("docx_sha256") != digest(docx):
@@ -154,6 +164,39 @@ def check_docx(path: Path) -> dict:
             "errors": sorted(set(errors)), "warnings": sorted(set(warnings))}
 
 
+def answer_sections(lab_dir: Path, kind: str, manuscript: str):
+    """Index figure paths under each heading, ignoring code and commented-out markup."""
+    from build import IMG_RE, SRC
+    sections, active = [], []
+    fence = None
+    for line in re.sub(r"<!--.*?-->", "", manuscript, flags=re.S).splitlines():
+        marker = re.match(r"^\s*(`{3,}|~{3,})", line)
+        if fence:
+            if line.strip().startswith(fence):
+                fence = None
+            continue
+        if marker:
+            fence = marker[1].strip()
+            continue
+        head = re.match(r"^(#{1,6})\s+(.+)", line)
+        if head:
+            level = len(head[1])
+            while active and active[-1][0] >= level:
+                active.pop()
+            images = set()
+            active.append((level, images))
+            sections.append((re.sub(r"\s*\{[^}]*\}\s*$", "", head[2]).strip(), images))
+        image = IMG_RE.match(line)
+        if image:
+            path = (lab_dir / SRC[kind]).parent / image["src"]
+            if not path.is_file():
+                path = lab_dir / image["src"]
+            if path.is_file():
+                for _, images in active:
+                    images.add(path.resolve())
+    return sections
+
+
 def check_requirements(lab_dir: Path, kind: str, manuscript: str) -> list[str]:
     import yaml
     path = lab_dir / "requirements.yaml"
@@ -188,8 +231,7 @@ def check_requirements(lab_dir: Path, kind: str, manuscript: str) -> list[str]:
     if not items:
         errors.append(f"{kind}: 대응 문항이 없음")
     seen = set()
-    headings = [re.sub(r"\s*\{[^}]*\}\s*$", "", line.lstrip("# ")).strip()
-                for line in manuscript.splitlines() if re.match(r"^#{1,6}\s", line)]
+    sections = answer_sections(lab_dir, kind, manuscript)
     for item in items:
         label = str(item.get("id") or "(번호 없음)")
         if not item.get("id"):
@@ -199,8 +241,21 @@ def check_requirements(lab_dir: Path, kind: str, manuscript: str) -> list[str]:
         seen.add(label)
         source_valid(item, label)
         answer = item.get("answer")
-        if not isinstance(answer, str) or not answer.strip() or not any(answer.strip() in h for h in headings):
+        matches = [images for h, images in sections if isinstance(answer, str) and answer.strip() and answer.strip() in h]
+        if not matches:
             errors.append(f"{label}: 실제 원고의 답변 제목을 찾을 수 없음")
+        required = item.get("required_images", [])
+        if not isinstance(required, list) or any(not isinstance(p, str) or not p.strip() for p in required):
+            errors.append(f"{label}: required_images는 필수 그림 경로 목록이어야 함")
+        elif required:
+            exact = [images for h, images in sections if isinstance(answer, str) and answer.strip() == h]
+            candidates = exact or matches
+            if len(candidates) != 1:
+                errors.append(f"{label}: 필수 그림을 확인할 답변 제목을 하나로 특정해야 함")
+            else:
+                for path in required:
+                    if (lab_dir / path).resolve() not in candidates[0]:
+                        errors.append(f"{label}: 해당 답변에 필수 그림 누락: {path}")
         if item.get("status") != "answered":
             errors.append(f"{label}: 답변 상태가 answered가 아님")
         evidence = item.get("evidence", [])
@@ -221,7 +276,7 @@ def render(docx: Path, renderer: Path | None = None, soffice: str | None = None,
     folder = qa_dir(docx)
     folder.mkdir(parents=True, exist_ok=True)
     # 이전 렌더링은 새 파일로 오인하지 않도록 무효화하고 이 폴더의 쪽 PNG만 정리.
-    for name in ("render.json", "review.json"):
+    for name in ("render.json", "review.json", "delivery.json"):
         (folder / name).unlink(missing_ok=True)
     for page in folder.glob("page-*.png"):
         page.unlink()
@@ -299,7 +354,8 @@ def review(docx: Path, pages: list[int]) -> dict:
     return record
 
 
-def deliver(docx: Path, lab_dir: Path, kind: str) -> Path:
+def verified_target(docx: Path, lab_dir: Path, kind: str):
+    """Check current inputs and review without updating any delivery files."""
     from build import SRC, load_vars, submission_stem
     verify_build(docx, lab_dir, kind)
     result = check_docx(docx)
@@ -323,20 +379,26 @@ def deliver(docx: Path, lab_dir: Path, kind: str) -> Path:
     if docx.name != expected:
         raise ValueError(f"제출 파일명 불일치: {expected}")
     target = ws / "out" / str(values.get("key") or lab_dir.parent.name) / expected
+    return target, result, rendered, values
+
+
+def deliver(docx: Path, lab_dir: Path, kind: str) -> Path:
+    target, result, rendered, values = verified_target(docx, lab_dir, kind)
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(docx, target)
     if digest(target) != rendered["docx_sha256"]:
         raise ValueError("전달 사본이 검토한 DOCX와 다름")
-    save_json(qa_dir(docx) / "delivery.json", {**result, "delivered": str(target)})
+    pdf = qa_dir(docx) / (docx.stem + ".pdf")
+    if rendered.get("pdf_sha256"):
+        shutil.copy2(pdf, target.with_suffix(".pdf"))
+        if digest(target.with_suffix(".pdf")) != rendered["pdf_sha256"]:
+            raise ValueError("전달 사본이 검토한 PDF와 다름")
     if kind == "hw":
-        # 검토한 DOCX에서 생성된 PDF만 제출 zip으로 묶는다.
-        pdf = qa_dir(docx) / (docx.stem + ".pdf")
-        if pdf.is_file():
-            from mcode import pack
-            pack(lab_dir, pdf)
-            shutil.copy2(pdf, target.parent / pdf.name)
-            code = lab_dir / "code" / f"HW{values['lab_num']}.m"
-            shutil.copy2(code, target.parent / code.name)
+        from mcode import pack
+        pack(lab_dir, pdf)
+        code = lab_dir / "code" / f"HW{values['lab_num']}.m"
+        shutil.copy2(code, target.parent / code.name)
+    save_json(qa_dir(docx) / "delivery.json", {**result, "delivered": str(target)})
     return target
 
 

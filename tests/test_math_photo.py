@@ -183,7 +183,7 @@ class PhotoTests(unittest.TestCase):
         self.assertTrue(np.array_equal(np.asarray(Image.open(self.source)),np.asarray(Image.open(target))))
         self.assertEqual(record['source_sha256'],before)
         self.assertEqual(hashlib.sha256(self.source.read_bytes()).hexdigest(),before)
-        self.assertEqual(json.loads(target.with_suffix('.png.json').read_text())['review_status'],'unreviewed')
+        self.assertEqual(json.loads(target.with_suffix('.png.json').read_text(encoding='utf-8'))['review_status'],'unreviewed')
 
     def test_overwrite_and_outside_crop_are_rejected(self):
         with self.assertRaises(ValueError):

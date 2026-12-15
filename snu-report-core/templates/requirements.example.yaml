@@ -16,4 +16,5 @@ items:
     locator: "쪽 번호와 원문 문항"
     answer: "브레드보드에 구성한 회로"
     status: missing            # answered | missing | ambiguous
-    evidence: []               # 답변에 필요한 실제 자료 파일 경로
+    evidence: []               # 실제 원본·측정 자료·최신 공지 및 스켈레톤 등
+    required_images: []        # 답변에 실릴 그림의 과제 폴더 기준 경로. 예 [report/figs/board.png]

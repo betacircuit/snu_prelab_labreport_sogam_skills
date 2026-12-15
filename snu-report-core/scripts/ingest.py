@@ -63,6 +63,7 @@ SUBMIT_RE = re.compile(r"(?i)^(pre)?lab(\d{1,2})_(\d{4}-\d{5})_")
 DATE6 = re.compile(r"(?<!\d)(2\d)(0[1-9]|1[0-2])([0-3]\d)(?!\d)")
 DATA_EXT = {".xlsx", ".xls", ".csv", ".tsv", ".json"}
 IMG_EXT = {".jpg", ".jpeg", ".png", ".heic", ".bmp", ".gif", ".webp"}
+VIDEO_EXT = {".mp4", ".mov", ".m4v", ".avi", ".webm", ".mkv"}
 MONTHS = {m: i for i, m in enumerate(
     ["january", "february", "march", "april", "may", "june", "july", "august",
      "september", "october", "november", "december"], 1)}
@@ -83,8 +84,21 @@ def sha(p: Path) -> str:
 
 def clean_name(name: str) -> str:
     name = UPLOAD_PREFIX.sub("", name)
-    name = re.sub(r"_(\d)(?=\.\w+$)", "", name)  # "파일_1.pdf" 같은 중복 다운로드 꼬리표
+    # HW_1.m, scope_2.png 등에서 끝 숫자는 과제·측정 번호일 수 있다.
     return name
+
+
+def available_path(path: Path) -> Path:
+    """Preserve every version, including multiple corrections posted on the same day."""
+    if not path.exists():
+        return path
+    base = f"{path.stem}_{dt.date.today():%y%m%d}"
+    candidate = path.with_name(base + path.suffix)
+    index = 2
+    while candidate.exists():
+        candidate = path.with_name(f"{base}_{index}{path.suffix}")
+        index += 1
+    return candidate
 
 
 def lab_from_name(stem: str):
@@ -246,7 +260,7 @@ def classify_hw(path: Path, forced: str | None):
     """과제(HW) 단위 과목: HW 번호 → (NN | None, 하위 폴더, 파일명, 근거). .m은 code/, 나머지는 materials/"""
     name = clean_name(path.name)
     stem, ext = Path(name).stem, Path(name).suffix.lower()
-    num, why = (forced, "--hw") if forced else (None, "")
+    num, why = (forced, "--lab") if forced else (None, "")
     if num is None:
         for r in HW_RES:
             m = r.search(stem)
@@ -298,6 +312,8 @@ def classify(path: Path, forced_lab: str | None, croot: Path | None = None):
         return lab, "report/raw", name if re.search(r"[A-Za-z0-9가-힣]", Path(name).stem) else f"data{ext}", why
     if ext in IMG_EXT:
         return lab, "report/photos", name, why
+    if ext in VIDEO_EXT:
+        return lab, "report/videos", name, why
 
     low = stem.lower()
     if "guide" in low and "book" in low:
@@ -525,7 +541,7 @@ def requirements_yaml(sections: dict[str, dict], source: str) -> str:
         for iid, txt, page in sec["items"]:
             data["items"].append({"id": iid, "kind": kind, "source": source,
                                   "locator": f"p.{page} {iid} {txt[:60]}", "answer": "",
-                                  "status": "missing", "evidence": []})
+                                  "status": "missing", "evidence": [], "required_images": []})
     head = "# 자동 추출 초안 — 교재 원문과 대조해 문항·범위를 확인하고 status를 confirmed/answered로 바꾼다\n"
     return head + yaml.safe_dump(data, allow_unicode=True, sort_keys=False, width=200)
 
@@ -616,29 +632,26 @@ def process(root: Path, course: str, files: list[Path], from_inbox: bool, forced
     for f in files:
         h = sha(f)
         lab, sub, name, why = classify_hw(f, forced) if unit == "hw" else classify(f, forced, croot)
-        if h in seen:
-            print(f"= 중복 건너뜀: {f.name} (같은 내용: {seen[h]})")
-            if from_inbox and not dry:
-                f.unlink()
-            continue
-        seen[h] = f.name
-        if h in reg:
-            print(f"= 중복 건너뜀: {f.name} (이미 {reg[h]['path']})")
-            if from_inbox and not dry:
-                f.unlink()
-            continue
         if lab is None:
             print(f"? Lab 번호 못 찾음: {f.name} → inbox/{course}/_unsorted\n"
                   f"    에이전트: 파일을 열어 주제·날짜를 course.md 일정과 대조해 Lab을 정하고 "
                   f"`ingest.py --course {course} --lab NN inbox/{course}/_unsorted/{f.name}`로 다시 (사용자에게 묻지 않는다)")
             if not dry and f.parent.name != "_unsorted":
                 (inbox / "_unsorted").mkdir(parents=True, exist_ok=True)
-                shutil.move(str(f), inbox / "_unsorted" / f.name) if from_inbox else shutil.copy2(f, inbox / "_unsorted" / f.name)
+                (shutil.move if from_inbox else shutil.copy2)(str(f), available_path(inbox / "_unsorted" / f.name))
             continue
         d = dest_dir(croot, lab, sub, unit)
-        target = d / name
-        if target.exists() and sha(target) != h:  # 같은 이름 다른 내용 → 버전 보존
-            target = d / f"{target.stem}_{dt.date.today():%y%m%d}{target.suffix}"
+        # 수정한 작업 사본, 이동한 사진 또는 다른 Lab의 기록만 믿고 새 원본을 지우지 않는다.
+        previous = root / reg[h]["path"] if h in reg else d / name
+        key = (d, h)
+        existing = seen.get(key, previous)
+        if existing.parent == d and existing.is_file() and sha(existing) == h:
+            print(f"= 중복 건너뜀: {f.name} (이미 {existing.relative_to(root)})")
+            if from_inbox and not dry and not existing.samefile(f):
+                f.unlink()
+            continue
+        target = available_path(d / name)
+        seen[key] = target
         print(f"→ {f.name}  ⇒  {target.relative_to(root)}" + (f"   [{why}]" if why and not why.startswith("파일명 '[") else ""))
         if dry:
             continue

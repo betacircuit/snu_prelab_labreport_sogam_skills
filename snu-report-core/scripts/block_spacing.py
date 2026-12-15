@@ -108,7 +108,7 @@ def space_blocks(doc, config, figures_only=False):
         fmt = style.paragraph_format
         fmt.space_before = fmt.space_after = Pt(0)
         fmt.line_spacing = 1.0
-        fmt.keep_with_next = True
+        fmt.keep_with_next = name != 'Figure Spacer'
         fmt.keep_together = True
     count = 0
     for left, right, blanks, name in list(boundaries(doc)):
@@ -123,7 +123,7 @@ def space_blocks(doc, config, figures_only=False):
         put(ppr, 'w:pStyle', **{'w:val': doc.styles[name].style_id})
         put(ppr, 'w:spacing', **{'w:before': 0, 'w:after': 0,
                                 'w:line': 240, 'w:lineRule': 'auto'})
-        put(ppr, 'w:keepNext')
+        put(ppr, 'w:keepNext', **{'w:val': 0 if name == 'Figure Spacer' else 1})
         put(ppr, 'w:keepLines')
         mark = ppr.find(qn('w:rPr'))
         if mark is None:

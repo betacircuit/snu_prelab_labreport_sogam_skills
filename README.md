@@ -1,110 +1,92 @@
-# SNU 전기정보공학부 과제 스킬
+# 서울대 전기정보공학부 과제 스킬
 
-서울대 전기정보공학부 과제를 Word(.docx)로 써 주는 AI 스킬.
+논설실·회이실·기전연의 자료를 확인하고 편집용 Word 문서와 과목별 제출 파일을 만듭니다. Codex에서는 요청에 따라 브라우저와 Computer Use로 eTL 첨부, 제출, 재제출과 접수 확인까지 이어 갑니다.
 
-- 논설실(논리설계 및 실험) prelab·결과보고서
-- 회로이론 및 실험 prelab·결과보고서
-- 기전연(기초전자기학 및 연습) 실습 MATLAB 과제 (HW1.m + 결과 보고서, 제출용 zip)
+**[처음 쓰는 분을 위한 튜토리얼](snu-report-core/references/getting-started.md)** · [설치](#설치) · [제출 파일 검사와 eTL 절차](snu-report-core/references/submission.md)
 
-처음 쓸 때 이름, 학번, 조만 입력할 것. 그다음부터는 "논설실/회이실 Lab03 prelab 써줘", "기전연 실습1 과제 해줘"라고 프롬포트.
+| 과목 | 준비할 자료 | 기본 제출 파일 |
+|---|---|---|
+| 논설실 | 가이드·슬라이드, 결과보고서는 측정값·사진·영상·코드 | 예비와 결과 각각 PDF |
+| 회이실 | 교재 문항·공지, 측정표·회로·스코프 사진 | 예비 다음에 결과가 이어지는 PDF 한 개 |
+| 기전연 | 실습 PDF·최신 스켈레톤·풀이·MATLAB 컬러 화면 | 보고서 PDF와 `HW번호.m` 두 개만 담은 ZIP |
+
+현재 과제 공지가 우선입니다. 편집 원본을 보존하며 측정값이나 실제 실행 화면을 지어내지 않습니다.
 
 ## 설치
 
-**PC에 한 번에 설치** — 아래는 Codex용이다. Claude에서 실행할 때는 `--agent codex`를 `--agent claude`로 바꾼다. 스킬, 파이썬 패키지, pandoc, LTspice, LTspice MCP까지 AI가 알아서 설치하고 등록한다.
-```
-아래 저장소의 과제 스킬을 이 컴퓨터에 설치하고, 필요한 프로그램도 전부 설치해 줘. 설치 명령은 네가 직접 실행해.
-1. git clone --depth 1 https://github.com/betacircuit/snu_prelab_labreport_sogam_skills ~/.snu-skills
-   (이미 있으면 git -C ~/.snu-skills pull)
-2. python ~/.snu-skills/snu-report-core/scripts/bootstrap.py --agent codex --yes
-   - python이 안 되면 py -3로. 둘 다 없으면 Python부터 설치해 (Windows: winget install -e --id Python.Python.3.12, macOS: brew install python).
-   - 관리자 권한 창이 뜨면 나한테 "예"를 누르라고 말해.
-   - ✗가 나온 단계는 출력을 보고 원인을 고친 뒤 다시 돌려. 같은 이유로 두 번 실패하면 멈추고 알려 줘.
-3. python ~/.snu-skills/snu-report-core/scripts/bootstrap.py --agent codex --check 결과가 ok인지 확인해.
-4. 검증: python ~/.snu-skills/snu-report-core/scripts/spice.py run ~/.snu-skills/snu-circuit-lab/examples/rc_step.cir
-   → v1ms가 3.16 V 근처면 성공. LTspice로 돌았는지 ngspice로 돌았는지도 알려 줘.
-5. 끝나면 설치된 것, 안 된 것과 이유, 내가 할 일(앱 재시작 등)만 짧게 알려 줘.
-```
-끝나면 Claude Code·Codex를 새로 시작하고 과제 폴더에서 요청하면 된다.
+처음이라면 아래 요청을 Codex에 붙여 넣으세요. Python 3.10 이상과 Git이 필요합니다. Windows에서는 Python 3.12로 테스트했습니다.
 
-**Claude Code**
+```text
+https://github.com/betacircuit/snu_prelab_labreport_sogam_skills 를 내 홈의 .snu-skills에 설치해 줘.
+같은 저장소가 이미 있으면 로컬 수정은 보존하고 git pull --ff-only로 갱신해 줘.
+저장소에서 python snu-report-core/scripts/bootstrap.py --agent codex --no-ltspice --yes 를 실행해 줘.
+같은 옵션에서 --yes를 --check로 바꿔 확인하고 Word나 LibreOffice로 PDF를 만들 수 있는지도 알려 줘.
+아직 과제 작성이나 제출은 하지 마.
 ```
+
+회이실에서 LTspice와 관련 MCP도 설치하려면 `--no-ltspice`를 빼세요. LibreOffice가 필요하면 `--preview`를 추가하세요. Computer Use, MATLAB, Vivado와 eTL 로그인은 이 설치 명령에 포함되지 않습니다. 스킬을 설치한 뒤 새 대화에서 과제 폴더를 엽니다.
+
+<details>
+<summary>직접 설치하거나 기존 스킬 갱신하기</summary>
+
+Windows PowerShell에서 처음 설치할 때 실행합니다.
+
+```powershell
+git clone https://github.com/betacircuit/snu_prelab_labreport_sogam_skills "$HOME/.snu-skills"
+$E = "$HOME/.snu-skills/snu-report-core/scripts"
+python "$E/bootstrap.py" --agent codex --no-ltspice --yes
+python "$E/bootstrap.py" --agent codex --no-ltspice --check
+```
+
+이미 설치했다면 같은 저장소에서 아래 명령으로 스킬만 갱신합니다. pull이 실패하면 먼저 로컬 수정과 원격 차이를 확인하세요.
+
+```powershell
+git -C "$HOME/.snu-skills" pull --ff-only
+if ($LASTEXITCODE -eq 0) {
+    python "$HOME/.snu-skills/snu-report-core/scripts/bootstrap.py" --agent codex --skills-only --yes
+    python "$HOME/.snu-skills/snu-report-core/scripts/bootstrap.py" --agent codex --skills-only --check
+}
+```
+
+Codex 설치 위치는 `~/.agents/skills`입니다. `--skill-root`로 위치를 지정할 수 있습니다. 설치본에 직접 수정한 스킬 파일이 있다면 갱신 전에 백업하세요.
+
+</details>
+
+<details>
+<summary>Claude Code와 저장소에서 바로 쓰는 방법</summary>
+
+Claude Code는 설치 명령에서 `--agent claude`를 사용하거나 다음 플러그인을 설치하세요. 두 호스트를 다 쓰려는 경우에만 `--agent all`을 지정합니다.
+
+```text
 /plugin marketplace add betacircuit/snu_prelab_labreport_sogam_skills
 /plugin install snu-reports@snu-ece-skills
 ```
 
-**Codex, Cursor 의 타 에이전트**
-```
-npx skills add betacircuit/snu_prelab_labreport_sogam_skills -g -s "*"
-```
+설치 없이 저장소를 직접 쓰려면 저장소의 `AGENTS.md` 또는 `CLAUDE.md`와 해당 과목의 `SKILL.md`를 읽고 별도 과제 폴더에서 작업하도록 요청하세요. 호스트별 도구는 [Codex](snu-report-core/references/runtime-codex.md)와 [Claude](snu-report-core/references/runtime-claude.md) 지침을 따릅니다.
 
-**설치 없이 (저장소를 열 수 있는 AI면 아무거나)** — 새 대화에 붙여 넣고 마지막 줄에 요청을 적을 것.
-```
-https://github.com/betacircuit/snu_prelab_labreport_sogam_skills 저장소의 스킬로 과제를 해 줘.
-저장소를 clone하고 AGENTS.md를 읽은 다음, 요청에 맞는 <과목 스킬 폴더>/SKILL.md와 snu-report-core/SKILL.md를 그대로 따라.
-측정값, 관찰 결과, 강연 내용은 지어내지 말고, 저장소를 못 열면 추측하지 말고 그렇다고 말해.
-요청:
-```
+</details>
 
+## 첫 과제
 
-## Claude와 Codex 흐름
+설치 후 Codex에서 `$snu-report-core`를 선택해 “처음이야. 필요한 자료와 예시를 알려 줘”라고 요청해도 됩니다.
 
-공통 서식·내용 규칙은 하나이며 실행 경로만 나눈다. Codex는 `runtime-codex.md`, Claude는 `runtime-claude.md`를 읽는다. 머신에 두 앱이 있어도 현재 AI의 스킬·MCP만 설치한다. 두 앱 모두를 요청하면 `--agent all`을 쓴다. 자동 판단이 불가능하면 대상 플래그를 지정한다.
+1. 과제 폴더에서 수업 자료를 첨부하거나 파일 위치를 알려 주세요. 첫 작성 때 이름·학번, 실험 과목은 조 번호를 묻습니다. 필수 정보는 로컬에 저장합니다.
+2. 아래처럼 어디까지 할지 한 문장으로 알려 주세요. 사진·영상, 문항 범위, 최신 공지와 정정 사항, 수식·표·문체, 실제 제출 파일을 함께 확인합니다.
+3. 검토한 결과는 `out/logic/`, `out/circuit/`, `out/em/`에서 찾을 수 있습니다. `out/drafts/`는 검토 전 초안입니다.
 
-| 구분 | Codex | Claude |
-|---|---|---|
-| 저장소 진입점 | `AGENTS.md`, `.agents/skills/` | `CLAUDE.md`, `.claude/skills/` |
-| 실행 지침 | `runtime-codex.md` | `runtime-claude.md` |
-| 설치 대상 | `--agent codex`, `~/.agents/skills` | `--agent claude`, Claude 플러그인 |
+> 논설실 Lab03 결과보고서를 작성해 줘. 측정 사진과 영상까지 확인해서 PDF만 준비해 줘.
 
-두 호스트는 루트의 `snu-*` 공통 생성 코드를 공유한다. 서식 수정은 공유하되 상대 AI의 설정·설치는 변경하지 않는다. 경로 분기 테스트와 설치 대상 테스트를 함께 실행한다.
+> 회이실 Lab03 예비와 결과를 한 PDF로 만들고 eTL에 제출해 줘. 접수된 파일과 시각도 확인해 줘.
 
-스킬만 갱신할 때:
-```
-python ~/.snu-skills/snu-report-core/scripts/bootstrap.py --agent codex --skills-only --yes
-```
-Codex는 `~/.agents/skills`에 공통 엔진과 과목 스킬을 함께 복사하며, 설치된 파일이 원본과 다르면 갱신한다. 다른 목적의 사용자 파일은 삭제하지 않는다. `--skill-root`로 설치 폴더를 정할 수 있다.
+> 기전연 실습 3 최신 스켈레톤에 맞춰 코드를 수정·실행하고 컬러 화면을 찍어 줘. 보고서와 ZIP을 검토한 뒤 eTL에 다시 제출해 줘.
 
-## 보고서 검증
+“제출용 파일”은 로컬 작업입니다. “첨부만”과 “최종 제출”은 구분합니다. **이미 낸 파일 확인만 요청하면 새 시도를 만들지 않습니다.** 브라우저에서 파일 선택이 안 되면 Codex가 Computer Use에서 같은 창을 확인합니다. 로그인과 도구가 요구하는 확인은 본인이 진행해야 할 수 있습니다.
 
-`build.py` 결과는 우선 `out/drafts/<과목>/`의 초안이다. 원문 문항 대응(`requirements.yaml`), 수치·출처 확인, 실제 DOCX 렌더링과 전 쪽 검토를 거친 뒤 `quality.py deliver`가 `out/<과목>/`에 최종본을 만든다. 큰 누락 사진 칸 대신 작은 초안 표시를 쓰고, 회이실은 교재 문항 번호를 보존한다.
+## 검증과 기여
 
-```
-python $E/build.py courses/circuit/lab01 report --final
-python $E/quality.py render <DOCX> --renderer <호스트의 render_docx.py>
-# 모든 쪽 PNG를 실제로 확인한 뒤, 전체 쪽 번호로 기록한다.
-python $E/quality.py review <DOCX> --pages 1,2,3
-python $E/quality.py deliver <DOCX> --lab-dir courses/circuit/lab01 --kind report
-```
-`$E`는 실제 엔진 경로다. Word가 설치된 Windows에서는 `quality.py render <DOCX> --word`로 실제 Word 렌더링을 기록할 수 있다. 로컬 Claude 환경은 `--soffice <명시한 실행파일>`도 사용할 수 있다. 생성 엔진·원고·근거가 바뀌면 재빌드·렌더링·검토해야 최종본으로 전달할 수 있다. 기존 출력 수정은 비교본뿐 아니라 `out/<과목>/`의 실제 전달 파일까지 갱신한다. 자동 검사만으로 답의 정확성이나 페이지 가독성을 보증하지 않는다.
-
-공개 테스트에는 가상 자료만 넣는다. 테스트: `python -m unittest discover -s tests -v`.
-
-Codex 스킬 구조·탐색 방식: [OpenAI 공식 스킬 문서](https://learn.chatgpt.com/docs/build-skills).
-
-## 쓰는 법
-
-과제용 폴더를 하나 정해서 거기서 요청해요. 자료는 채팅에 첨부하거나 그 폴더의 `inbox/<과목>/`에 넣으면 된다.
-파일 이름에 `Lab 03`이 없어도 된다 (`실험 3`, `Experiment 3`, 내용 속 번호, 실험 날짜로 알아서 분류한다).
-
-- `논설실 Lab03 prelab 써줘` + 가이드북, 슬라이드
-- `회로이론 Lab02 결과보고서 써줘` + 측정 엑셀, 스코프 사진
-- `기전연 실습1 과제 해줘` + 실습 PDF, HW1.m, 문제마다 MATLAB 코드 화면·실행 결과 캡처 (컬러 그대로 들어간다. 코드는 대신 쓰지 않는다)
-
-첫 요청 때 AI가 필요한 프로그램(pandoc, 파이썬 패키지)을 설치 후, 그 폴더에 작업 공간을 만든다.
-
-```
-과제 폴더/
-├── profile.yaml     이름, 학번 (처음 한 번 물어보고 저장)
-├── inbox/<과목>/     자료 넣는 곳 (logic, circuit, em)
-├── courses/<과목>/   Lab별(과제는 HW별) 원고, 그림, 근거 자료
-└── out/<과목>/       완성된 .docx
-```
-
-## 알아 둘 것
-
-- 측정값, 관찰 결과, 강연 내용은 지어내지 않는다. 자료 raw data를 포함할 것.
-- 결과물은 수정할 수 있는 `.docx`이다. PDF 변환과 eTL 제출은 개인이 직접 해야한다.
-  기초전자기학 HW는 `.docx`와 `HW1.m`을 주고, PDF 변환이 되는 PC면 `HW1_이름_학번.zip`까지 만든다.
+- [공통 엔진](snu-report-core/SKILL.md)에서 문항과 필수 그림을 대조하고 `build.py --final` → `quality.py render` → 전 쪽 확인 → `review` → `deliver` 순으로 작업합니다.
+- [제출 파일 검사](snu-report-core/references/submission.md)에서 `submission.py prepare`로 첨부할 파일을 정하고 `check`로 변경 여부를 재검사합니다. 다운로드한 접수 파일도 대조할 수 있습니다. 이 명령은 네트워크에 접근하지 않습니다.
+- 공개 저장소에는 개인정보, 수업 원문, 측정 사진, 실제 과제 파일을 올리지 않습니다. 테스트는 가상 자료로 `python -m unittest discover -s tests -v`를 실행합니다.
 
 ## 저장소 구조 (스킬을 고칠 때)
 
