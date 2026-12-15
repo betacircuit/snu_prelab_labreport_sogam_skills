@@ -35,5 +35,6 @@
 ## 저장소 수정
 - 작업 브랜치는 `featurejwon`이다. 새 이름의 브랜치를 만들지 않는다.
 - 코드 변경은 `python -m unittest discover -s tests -v`, 스킬 frontmatter 검증, 변경 파일 검토를 마친다.
+- 스킬 파일을 바꿔 push할 때마다 `.claude-plugin/marketplace.json`의 version 두 곳을 올린다. Claude Code 플러그인은 버전이 같으면 새 커밋을 받지 않는다 (`bootstrap.py --check`가 버전 차이로 남긴다).
 - 이 저장소 변경은 완료 후 `main`에도 반영한다. 원격이 앞서 있거나 다른 변경이 있으면 먼저 확인하며 강제 push하지 않는다.
 - 수업 원자료·첨부 보고서는 로컬 검토에만 쓴다. 공개 테스트에는 가상 자료만 사용한다.
